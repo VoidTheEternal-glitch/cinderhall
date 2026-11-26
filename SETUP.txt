@@ -1,0 +1,31 @@
+CINDERHALL AS A DISCORD ACTIVITY
+Application ID (already set in index.html): 1575595532007637012
+
+1) HOST THE GAME (free, needs HTTPS)
+   Cloudflare Pages / Netlify / GitHub Pages: upload this folder (index.html).
+   You get a URL like  https://cinderhall.pages.dev
+   (To test before hosting: run  cloudflared tunnel --url http://localhost:8000
+    after  python -m http.server 8000  in this folder.)
+
+2) DISCORD DEVELOPER PORTAL  ->  your Cinderhall app
+   Activities -> Settings: turn Activities on.
+   Activities -> URL Mappings (use exactly these prefixes):
+     /         ->  your host from step 1 (no https://, e.g. cinderhall.pages.dev)
+     /cdnjs    ->  cdnjs.cloudflare.com
+     /jsdelivr ->  cdn.jsdelivr.net
+   Activities -> Settings: add a default launch/entry point if asked
+   (Discord may ask for a Launch command - create the default one).
+
+3) TEST
+   Discord desktop: User Settings -> Advanced -> Developer Mode ON.
+   Join a voice channel in your own server, click the rocket (Activities)
+   button, pick Cinderhall.
+   Only you and people you add as app testers (portal -> App Testers)
+   can launch it until the app is verified/published.
+
+NOTES
+ - Never put your bot token or client secret in index.html. Not needed.
+ - If the screen stays on Discord's loading spinner, check the mappings
+   in step 2 and the browser console (Ctrl+Shift+I in desktop with Developer Mode).
+ - Mouse look inside Discord's frame is unverified; press Esc / click the
+   game to recapture the mouse.
