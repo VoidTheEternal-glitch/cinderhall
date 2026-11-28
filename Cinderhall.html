@@ -2588,12 +2588,18 @@ function playClip(o,want,speed,fade){
 function buildModelEnemy(type,look){
   const D=ENEMIES[type],M=ENM[type];if(!D||!M||!S.models)return null;
   const mats=[],root=new THREE.Group(),body=new THREE.Group(),inner=new THREE.Group();
-  const mt=new THREE.MeshLambertMaterial({map:M.tex,side:THREE.DoubleSide});mt.userData.e=0;mats.push(mt);
-  const mesh=new THREE.Mesh(M.geo,mt);mesh.frustumCulled=false;
+  const mt=new THREE.MeshLambertMaterial({map:M.tex,side:THREE.DoubleSide,skinning:!!M.sk});mt.userData.e=0;mats.push(mt);
+  let mesh,bones=null;
+  if(M.sk){
+    mesh=new THREE.SkinnedMesh(M.geo,mt);bones=M.sk.piv.map((p,i)=>{const b=new THREE.Bone();b.position.set(p[0],p[1],p[2]);return b;});
+    for(let i=1;i<7;i++)bones[0].add(bones[i]);bones[0].position.set(0,0,0);mesh.add(bones[0]);
+  }else mesh=new THREE.Mesh(M.geo,mt);
+  mesh.frustumCulled=false;
   const bs=look.scale,k=D.hgt/M.h/bs;mesh.scale.setScalar(k);
   body.scale.setScalar(bs);inner.add(mesh);body.add(inner);root.add(body);
+  if(bones){root.updateMatrixWorld(true);mesh.bind(new THREE.Skeleton(bones));}
   const g=()=>new THREE.Group();
-  return {root,body,inner,mesh,k,stat:true,armL:g(),armR:g(),legL:g(),legR:g(),mats,mixer:null,acts:{},cur:null};
+  return {root,body,inner,mesh,k,bones,amp:0,stat:true,armL:g(),armR:g(),legL:g(),legR:g(),mats,mixer:null,acts:{},cur:null};
 }
 function animateModelEnemy(e,dt){
   const p=e.parts;
@@ -2607,7 +2613,33 @@ function animateModelEnemy(e,dt){
       if(e.atk){const ak=clamp(1-e.atk.t/e.atk.w,0,1);sy*=1-.1*ak;rx-=.15*ak;if(ak>.85)sy*=1.12;}
       if(d.flt)py+=d.flt*d.hgt*.35*(.6+.4*Math.sin(G.t*2.6+e.anim*1.7));
     }
-    p.inner.rotation.z=rz;p.inner.rotation.x=rx;p.inner.scale.set(1/Math.sqrt(sy),sy,1/Math.sqrt(sy));p.inner.position.y=py;
+    if(p.bones){
+      const B=p.bones,cf=ENCFG[d.model]||{},ph=t*2.2,tm=G.t;
+      p.amp+=((mv?1:0)-p.amp)*Math.min(1,dt*8);const a=p.amp;
+      for(let i=1;i<7;i++){B[i].rotation.x=0;B[i].rotation.y=0;B[i].rotation.z=0;}
+      if(e.hp>0){
+        const ak=e.atk?clamp(1-e.atk.t/e.atk.w,0,1):0;
+        if(cf.k==='float'){
+          B[1].rotation.z=Math.sin(tm*2.5+e.anim)*.12+Math.sin(ph)*.1*a;B[1].rotation.x=(e.atk?-.25*ak:.12*a)+Math.sin(tm*1.7)*.04;
+          B[2].rotation.y=Math.sin(tm*3.2+e.anim)*.35;B[2].rotation.x=Math.sin(tm*2.1)*.12;
+        }else{
+          const lg=e.charge?Math.sin(tm*22)*.9:Math.sin(ph)*.75*a;
+          if(cf.k==='quad'){
+            B[1].rotation.x=lg;B[6].rotation.x=lg;B[2].rotation.x=-lg;B[5].rotation.x=-lg;
+            if(e.atk&&!e.charge){B[1].rotation.x=-ak*.9;B[2].rotation.x=-ak*.9;}
+          }else{
+            B[1].rotation.x=lg;B[2].rotation.x=-lg;
+            let ar=-Math.sin(ph)*.55*a+Math.sin(tm*1.6+e.anim)*.05,al=Math.sin(ph)*.55*a+Math.sin(tm*1.6+e.anim+1)*.05;
+            if(e.atk){const up=-ak*(d.kind==='ranged'?1.4:2.3);ar=up;al=d.kind==='melee'?-ak*.9:up;}
+            else if(e.charge){ar=-1.1;al=-1.1;}
+            B[3].rotation.x=ar;B[4].rotation.x=al;
+            if(cf.wing){const f=Math.sin(tm*14+e.anim)*.55;B[3].rotation.z=.3+f;B[4].rotation.z=-.3-f;}
+          }
+        }
+        if(e.stunT>0&&cf.k==='bi'){B[3].rotation.x=.5;B[4].rotation.x=.5;B[1].rotation.x=0;B[2].rotation.x=0;}
+      }
+    }
+    p.inner.rotation.z=rz*(p.bones?.5:1);p.inner.rotation.x=rx;p.inner.scale.set(1/Math.sqrt(sy),sy,1/Math.sqrt(sy));p.inner.position.y=py;
     return;
   }
   if(!p.mixer)return;
@@ -4650,6 +4682,41 @@ async function loadChars(){
 }
 try{loadChars().catch(e=>{try{console.warn('chars failed',e);}catch(e2){}});}catch(e){}
 /* ---------- Enemy models: 17 static creature meshes (decimated), animated procedurally ---------- */
+// Limb rigs for the static creature meshes: kind bi (two legs, two arms), quad (four legs), float (sway). h=hip height, a=arm start across the half-width, y=arm height band
+const ENCFG={
+  moss:{k:'bi',h:.4,a:[.55,.7],y:[.3,.8]},forest:{k:'bi',h:.3,a:[.55,.7],y:[.35,.75]},frost:{k:'bi',h:.35,a:[.5,.65],y:[.3,.8]},stoneimp:{k:'bi',h:.42,a:[.6,.75],y:[.3,.8]},
+  wisp:{k:'float'},spark:{k:'bi',h:.3,a:[.45,.6],y:[.4,.95],wing:1},tidal:{k:'float',tail:1},lunar:{k:'bi',h:.3,a:[.55,.7],y:[.25,.75]},
+  clay:{k:'bi',h:.36,a:[.6,.75],y:[.25,.8]},troll:{k:'bi',h:.35,a:[.55,.7],y:[.2,.8]},crystal:{k:'bi',h:.42,a:[.6,.75],y:[.3,.85]},
+  crawler:{k:'quad',h:.5},sand:{k:'bi',h:.3,a:[.55,.7],y:[.25,.75]},thunder:{k:'bi',h:.4,a:[.5,.65],y:[.3,.85]},volcanic:{k:'bi',h:.4,a:[.55,.7],y:[.25,.8]},
+  bone:{k:'bi',h:.42,a:[.62,.75],y:[.25,.88]},magma:{k:'bi',h:.38,a:[.55,.7],y:[.22,.85]}
+};
+// bones: 0 body, 1 legA(+x, front), 2 legB(-x, front), 3 armA(+x), 4 armB(-x), 5 legC(+x, back), 6 legD(-x, back). Floaters: 1 top, 2 tail.
+function enSkin(id,pos,n,hgt){
+  const c=ENCFG[id]||{k:'bi',h:.4,a:[.55,.7],y:[.3,.8]},sm=(a,b,v)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3-2*t);};
+  let hw=0,zs=0,zh=0;for(let i=0;i<n;i++){hw=Math.max(hw,Math.abs(pos[i*3]));zs+=pos[i*3+2];}const zc=zs/n;for(let i=0;i<n;i++)zh=Math.max(zh,Math.abs(pos[i*3+2]-zc));
+  const si=new Uint16Array(n*4),sw=new Float32Array(n*4),acc=[];for(let b=0;b<7;b++)acc.push({w:0,x:0,y:0,z:0,top:0});
+  for(let i=0;i<n;i++){
+    const x=pos[i*3],y=pos[i*3+1],z=pos[i*3+2],yf=y/hgt,ax=Math.abs(x)/hw,w=[0,0,0,0,0,0,0];
+    if(c.k==='float'){const tp=sm(.45,.8,yf),tl=c.tail?sm(.12,.4,(zc-z)/zh)*(1-tp):0;w[1]=tp;w[2]=tl;w[0]=Math.max(0,1-tp-tl);}
+    else{
+      const wl=1-sm(c.h-.05,c.h+.05,yf),sx=sm(-.03,.03,x/hw);
+      if(c.k==='quad'){const fz=sm(-.06,.06,(z-zc)/zh);w[1]=wl*sx*fz;w[2]=wl*(1-sx)*fz;w[5]=wl*sx*(1-fz);w[6]=wl*(1-sx)*(1-fz);}
+      else{w[1]=wl*sx;w[2]=wl*(1-sx);
+        const wa=sm(c.a[0],c.a[1],ax)*sm(c.y[0],c.y[0]+.08,yf)*(1-sm(c.y[1]-.08,c.y[1],yf))*(1-wl);w[3]=wa*sx;w[4]=wa*(1-sx);}
+      w[0]=Math.max(0,1-w[1]-w[2]-w[3]-w[4]-w[5]-w[6]);
+    }
+    const ord=[0,1,2,3,4,5,6].sort((p,q)=>w[q]-w[p]).slice(0,4);let tot=0;for(const o of ord)tot+=w[o];
+    for(let k=0;k<4;k++){const b=ord[k],wt=tot>0?w[b]/tot:(k===0?1:0);si[i*4+k]=b;sw[i*4+k]=wt;if(b>0&&wt>.5){const a=acc[b];a.w++;a.x+=x;a.y+=y;a.z+=z;a.top=Math.max(a.top,y);}}
+  }
+  const piv=[[0,0,0]];
+  for(let b=1;b<7;b++){
+    const a=acc[b],m=a.w?[a.x/a.w,a.y/a.w,a.z/a.w]:[0,hgt*.4,zc];
+    if(c.k==='float')piv.push(b===1?[0,hgt*.45,zc]:[0,hgt*.5,zc-zh*.25]);
+    else if(b===1||b===2||b===5||b===6)piv.push([a.w?(b===1||b===5?1:-1)*Math.abs(m[0]):0,c.h*hgt,m[2]]);
+    else piv.push([a.w?m[0]*.8:0,a.w?a.top-hgt*.06:hgt*.7,m[2]]);
+  }
+  return {si,sw,piv};
+}
 async function loadEnemyModels(){
   const D=window.ENMESH;if(!D||typeof DecompressionStream==='undefined')return;
   const b=atob(D.z),z=new Uint8Array(b.length);for(let i=0;i<b.length;i++)z[i]=b.charCodeAt(i);
@@ -4667,8 +4734,9 @@ async function loadEnemyModels(){
       const geo=new THREE.BufferGeometry();
       geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('normal',new THREE.BufferAttribute(nrm,3));geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));
       geo.setIndex(new THREE.BufferAttribute(idx,1));
+      let sk=null;try{if(THREE.SkinnedMesh&&THREE.Skeleton&&THREE.Bone){sk=enSkin(id,pos,n,m.sz[1]);geo.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(sk.si,4));geo.setAttribute('skinWeight',new THREE.Float32BufferAttribute(sk.sw,4));}}catch(er){sk=null;}
       const img=new Image(),tex=new THREE.Texture(img);tex.flipY=false;tex.encoding=THREE.LinearEncoding;img.onload=()=>{tex.needsUpdate=true;};img.src=m.tex;
-      ENM[id]={geo,tex,h:m.sz[1]};
+      ENM[id]={geo,tex,h:m.sz[1],sk};
     }catch(err){try{console.warn(id+' enemy model failed',err);}catch(e){}}
   }
 }
