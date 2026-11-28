@@ -2940,18 +2940,35 @@ function lootInfo(d){
   if(d.kind==='orb')return {name:ORBS[d.key].name,hex:ORBS[d.key].color,faint:false};
   return {name:gemName(d.gem)+' (gem)',hex:gemHex(d.gem),faint:false};
 }
+const orbRuneCache={};
+function orbRuneMat(key){
+  if(orbRuneCache[key]!==undefined)return orbRuneCache[key];
+  const i=ORB_KEYS.indexOf(key),src=window.KART&&KART.rune&&KART.rune[i];
+  if(!src)return(orbRuneCache[key]=null);
+  const cv=document.createElement('canvas');cv.width=26;cv.height=44;
+  const tex=new THREE.CanvasTexture(cv);tex.minFilter=tex.magFilter=THREE.LinearFilter;tex.generateMipmaps=false;
+  const m=new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false});
+  const im=new Image();im.onload=()=>{const x=cv.getContext('2d');x.clearRect(0,0,26,44);x.drawImage(im,0,0);
+    x.globalCompositeOperation='color';x.fillStyle=hex6(ORBS[key].color);x.fillRect(0,0,26,44);
+    x.globalCompositeOperation='destination-in';x.drawImage(im,0,0);tex.needsUpdate=true;};
+  im.src=src;
+  return(orbRuneCache[key]=m);
+}
 function spawnLoot(d,x,z){
   const inf=lootInfo(d),hex=inf.hex,g=new THREE.Group();
   const dd=Math.hypot(x,z);if(dd>R-2.5){x*=(R-2.5)/dd;z*=(R-2.5)/dd;}
   const geo=d.kind==='chest'?CHESTG:d.kind==='orb'||d.kind==='mpot'?ORBG:d.kind==='fstone'?GEM:d.kind==='gem'?GEMG:d.kind==='coin'?COING:GEM;
-  const gem=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:hex}));gem.position.y=.7;if(d.kind==='coin'){gem.rotation.order='YXZ';gem.rotation.x=Math.PI/2;}g.add(gem);
+  let gem;
+  if(d.kind==='orb'&&orbRuneMat(d.key)){gem=new THREE.Sprite(orbRuneMat(d.key));gem.scale.set(.62,1.05,1);gem.position.y=.75;}
+  else{gem=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:hex}));gem.position.y=.7;if(d.kind==='coin'){gem.rotation.order='YXZ';gem.rotation.x=Math.PI/2;}}
+  g.add(gem);
   const beam=new THREE.Mesh(BEAMG,new THREE.MeshBasicMaterial({color:hex,transparent:true,opacity:inf.faint?.14:.34,blending:THREE.AdditiveBlending,depthWrite:false}));beam.position.y=1.6;if((d.kind==='item'&&(d.it.rarity==='mythic'||d.it.rarity==='unique'))||(d.kind==='orb'&&(d.key==='divine'||d.key==='divlens'||d.key==='gemcut'||d.key==='ascend')))g.add(beam);
   const gl=makeGlow(hex,1.5,.7);gl.position.y=.7;g.add(gl);
   if(d.kind==='chest'){gem.scale.setScalar(2.3);gl.scale.multiplyScalar(2);beam.scale.set(3,1.4,3);}
   g.position.set(x,groundY(x,z),z);scene.add(g);loot.push({d,inf,g,gem,beam,t:rand(0,6),born:G.t});
 }
 function dropList(list,x,z){for(const d of list)spawnLoot(d,x+rand(-1.6,1.6),z+rand(-1.6,1.6));}
-function removeLoot(i){const l=loot[i];scene.remove(l.g);l.gem.material.dispose();l.beam.material.dispose();loot.splice(i,1);}
+function removeLoot(i){const l=loot[i];scene.remove(l.g);if(!l.gem.isSprite)l.gem.material.dispose();l.beam.material.dispose();loot.splice(i,1);}
 function updateLoot(dt){
   for(let i=loot.length-1;i>=0;i--){
     const l=loot[i];l.t+=dt;l.gem.rotation.y=l.t*2;l.gem.position.y=.7+Math.sin(l.t*2.4)*.12;
@@ -3898,7 +3915,7 @@ function unequip(slot){
 }
 const SELL_BASE=(()=>{const o={};for(const k in RARITY)o[k]=RARITY[k].sell;return o;})(),BAG_STEP=20,BAG_MAX=1000;
 let SELL_CONF=null;
-const sellValue=it=>Math.round(SELL_BASE[it.rarity]*(1+it.ilvl*.12)*(1+(it.forge|0)*.08));
+const sellValue=it=>Math.max(1,Math.round(.5*SELL_BASE[it.rarity]*(1+it.ilvl*.12)*(1+(it.forge|0)*.08)));
 const bagCost=()=>80+90*P.bagBuys;
 function sellItem(i){
   const it=P.bag[i];if(!it)return;
