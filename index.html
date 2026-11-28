@@ -1,13 +1,16 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>[hidden]{display:none!important}html,body{margin:0}</style></head><body><div id="bootdbg" style="position:fixed;inset:0;z-index:99999;background:#120c0c;color:#ffd9a0;font:14px/1.5 system-ui,sans-serif;padding:24px;overflow:auto;white-space:pre-wrap"><b>Cinderhall is loading...</b>\n</div>
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>[hidden]{display:none!important}html,body{margin:0}</style></head><body><div id="bootdbg" style="position:fixed;left:6px;top:6px;z-index:99999;max-width:min(640px,70vw);max-height:60vh;overflow:auto;background:rgba(18,12,12,.88);color:#ffd9a0;font:12px/1.4 system-ui,sans-serif;padding:8px 10px;border-radius:6px;pointer-events:none;white-space:pre-wrap">Cinderhall debug
+</div>
 <script>
-(function(){var el=document.getElementById('bootdbg'),bad=false,t0=Date.now();
-function log(m){bad=true;el.textContent+=m+'\n';el.style.display='block';}
-window.addEventListener('error',function(e){log('Error: '+(e.target&&e.target.src?'FAILED TO LOAD '+e.target.src:(e.message||'script failed'))+(e.filename?' ('+String(e.filename).split('/').pop()+':'+e.lineno+')':''));},true);
-window.addEventListener('unhandledrejection',function(e){log('Promise error: '+(e.reason&&e.reason.message||e.reason));});
-var w=function(){var ok=window.THREE&&window.__CH_READY;if(!bad&&(window.THREE&&document.querySelector('canvas')||Date.now()-t0>9000)){if(!window.THREE)log('three.js did not load (libraries blocked?)');else if(!bad)el.style.display='none';return;}
- if(Date.now()-t0<20000)setTimeout(w,300);};
-setTimeout(w,800);
-el.textContent+='Browser: '+navigator.userAgent+'\nDecompression: '+(typeof DecompressionStream)+'\n';
+(function(){var el=document.getElementById('bootdbg'),t0=Date.now(),n=0;
+function log(m){if(n++<12)el.textContent+=m+'\n';}
+window.addEventListener('error',function(e){var t=e.target;
+ if(t&&t!==window&&(t.src||t.href)){log('LOAD FAILED: <'+t.tagName+'> '+(t.src||t.href));return;}
+ log('ERROR: msg='+JSON.stringify(e.message)+' file='+String(e.filename).split('/').pop()+' line='+e.lineno+':'+e.colno+(e.error?' stack='+String(e.error.stack||e.error).slice(0,400):''));},true);
+window.addEventListener('unhandledrejection',function(e){var r=e.reason;log('PROMISE: '+(r&&r.message||r)+(r&&r.stack?' '+String(r.stack).slice(0,300):''));});
+function st(){log('t='+Math.round((Date.now()-t0)/1000)+'s THREE='+(typeof THREE)+' GLTFLoader='+(typeof THREE!=='undefined'&&!!THREE.GLTFLoader)+' canvas='+!!document.querySelector('canvas'));}
+setTimeout(st,3000);setTimeout(st,8000);
+setTimeout(function(){if(typeof THREE!=='undefined'&&document.querySelector('canvas')&&el.textContent.indexOf('ERROR')<0&&el.textContent.indexOf('FAILED')<0)el.style.display='none';},12000);
+log('UA: '+navigator.userAgent);
 })();
 </script>
 <title>Cinderhall</title>
