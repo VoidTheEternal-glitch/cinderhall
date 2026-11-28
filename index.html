@@ -2,7 +2,7 @@
 <script>
 (function(){var el=document.getElementById('bootdbg'),bad=false,t0=Date.now();
 function log(m){bad=true;el.textContent+=m+'\n';el.style.display='block';}
-window.addEventListener('error',function(e){log('Error: '+(e.message||'script failed')+(e.filename?' ('+String(e.filename).split('/').pop()+':'+e.lineno+')':''));},true);
+window.addEventListener('error',function(e){log('Error: '+(e.target&&e.target.src?'FAILED TO LOAD '+e.target.src:(e.message||'script failed'))+(e.filename?' ('+String(e.filename).split('/').pop()+':'+e.lineno+')':''));},true);
 window.addEventListener('unhandledrejection',function(e){log('Promise error: '+(e.reason&&e.reason.message||e.reason));});
 var w=function(){var ok=window.THREE&&window.__CH_READY;if(!bad&&(window.THREE&&document.querySelector('canvas')||Date.now()-t0>9000)){if(!window.THREE)log('three.js did not load (libraries blocked?)');else if(!bad)el.style.display='none';return;}
  if(Date.now()-t0<20000)setTimeout(w,300);};
