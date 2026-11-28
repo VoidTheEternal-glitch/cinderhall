@@ -275,7 +275,14 @@ h3.cat span{color:var(--ember-hot);margin-left:6px}
 .prow:focus{outline:2px solid var(--ember);outline-offset:1px}
 .tot{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 14px}
 .tot span{padding:3px 10px;border-radius:999px;background:#1c1523;border:1px solid var(--line);font-size:13px}
-.asclist{margin-top:8px}
+.asclist{margin-top:4px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px}
+.asclist .prow{padding:4px 6px 4px 8px;margin-top:0}.asclist .prow b{font-size:12.5px}.asclist .prow em{font-size:9px}.asclist .prow .ps{font-size:12px;line-height:1.25}.asclist .prow .st{font-size:10px}
+.asch{margin:12px 0 2px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-dim)}.asch span{color:var(--ember-hot);margin-left:6px}
+.rkgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(34px,1fr));gap:4px;margin-top:6px}
+.rkt{height:28px;border:1.5px solid var(--line);border-radius:5px;background:#17111d;color:var(--ink-dim);font:600 11px var(--f-body);cursor:pointer;padding:0;opacity:.75}
+.rkt.on{background:hsl(var(--h),40%,22%);border-color:hsl(var(--h),70%,50%);color:#fff;opacity:1}
+.rkt.can{border-color:#ffffffaa;color:var(--ember-hot);opacity:1}.rkt.ms{border-color:hsl(var(--h),60%,40%);font-weight:800}
+.rkt:focus{outline:2px solid var(--ember);outline-offset:1px}
 .evo{display:block}
 .evotop{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
 .evotop>div{min-width:0}
@@ -859,7 +866,8 @@ let GEM_ID=1;
 const GEM_RAR={norm:{name:'',q:0,rank:0},fine:{name:'Fine',q:.06,rank:1},superior:{name:'Superior',q:.14,rank:2},flawless:{name:'Flawless',q:.25,rank:3},perfect:{name:'Perfect',q:.4,rank:4}};
 const GEM_RAR_ORDER=['norm','fine','superior','flawless','perfect'];
 function makeGem(kind,key,lvl,rar){return {id:GEM_ID++,kind,key,lvl:lvl||1,rar:rar||'norm',at:null};}
-const GEM_MAX_LVL=10;
+const GEM_MAX_LVL=10,GEM_MAX_ASC=10,GEM_POUCH=1000;
+const gemLv=g=>g.lvl+((g.asc|0)>0?' +'+g.asc:'');
 const BONUS_POOL=[
   {id:'dmg',tags:['dmg'],roll:[6,12],txt:v=>v+'% more Damage',ap:(c,v)=>c.more.push(v)},
   {id:'crit',tags:['dmg'],roll:[15,30],txt:v=>v+'% increased Critical Strike Chance',ap:(c,v)=>{c.critInc+=v;}},
@@ -891,7 +899,7 @@ function randomGem(ilvl){
   const r=rollGemRar(ilvl);return Math.random()<.4?makeGem('skill',pick(SKILL_KEYS),lvl,r):makeGem('support',pick(SUPPORT_KEYS),lvl,r);
 }
 function skillCalc(gem,sups,s,level){
-  const sk=SKILLS[gem.key],gl=gem.lvl+(s.gemLevel|0),has=t=>sk.tags.indexOf(t)>=0;
+  const sk=SKILLS[gem.key],gl=gem.lvl+(gem.asc|0)+(s.gemLevel|0),has=t=>sk.tags.indexOf(t)>=0;
   const c={sk,id:sk.id,name:sk.name,el:sk.el,color:sk.color,glvl:gl,dmgy:has('dmg'),costM:1,speed:1,
     proj:has('proj')?1+(s.projAdd|0):1,pierce:sk.pierce||0,area:s.area||0,jumps:has('chain')?(sk.jumps||0)+(s.chainAdd|0):0,
     stunInc:0,echo:0,ignite:!!(s.flags.igniteAll&&has('dmg')),chill:false,rimeVuln:false,leech:0,critInc:0,more:[],sup:[]};
@@ -1114,6 +1122,22 @@ for(const key in ASC){
   ASC_LK.forEach(l=>{const a=l[0]<0?root:A.list[l[0]+1],b=A.list[l[1]+1];a.links.push(b.id);b.links.push(a.id);});
 }
 
+// 100 ascendancy ranks per class: taken in order, 1 ascendancy point each. Every 10th rank also grants a "more" multiplier.
+const ASC_RANKS=100;
+const ASC_RK={
+  pyro:{cyc:[['dmgFire',2],['life',12],['castSpeed',1.5],['critMulti',3],['armour',12]],ms:['moreFire',3]},
+  storm:{cyc:[['dmgLight',2],['mana',12],['castSpeed',1.5],['critMulti',3],['moveSpeed',1]],ms:['moreLight',3]},
+  bulwark:{cyc:[['dmgPhys',2],['life',14],['armour',14],['stunBuild',4],['lifeRegen',.5]],ms:['morePhys',3]}
+};
+for(const key in ASC){
+  const A=ASC[key],R=ASC_RK[key];A.ranks=[];
+  for(let i=1;i<=ASC_RANKS;i++){
+    const c=R.cyc[(i-1)%R.cyc.length],mods=[{stat:c[0],value:c[1]}];if(i%10===0)mods.push({stat:R.ms[0],value:R.ms[1]});
+    const o={id:key+'.r'+i,n:'Rank '+i,x:0,y:0,hue:A.hue,kind:'r',rank:i,mods,links:[i===1?key+'.root':key+'.r'+(i-1)],start:false};
+    A.ranks.push(o);ANODE[o.id]=o;
+  }
+}
+
 /* ---------- Stats ---------- */
 function computeStats(eq,alloc,level,ascAlloc){
   const s={life:100+6*(level-1),mana:60+2*(level-1),lifeRegen:1,manaRegen:8+.15*(level-1),lifeInc:0,dmgAll:0,dmgFire:0,dmgCold:0,dmgLight:0,dmgPhys:0,castSpeed:0,moveSpeed:0,crit:5,critMulti:150,armour:0,resist:0,
@@ -1232,7 +1256,7 @@ function makeDrops(src,n){
   const item=sr=>{const wp=Math.random()<WEAPON_SHARE,slot=wp?'weapon':pick(SLOTS.filter(x=>x!=='weapon'));out.push({kind:'item',it:rollItem(ilvl,wpick(itemTable(sr,n,wp)),slot,src==='boss'?BOSS_FLOOR:WEAPON_FLOOR)});};
   const orb=()=>out.push({kind:'orb',key:wpick(orbWeights(n,src))});
   const gem=()=>out.push({kind:'gem',gem:randomGem(ilvl)});
-  const coin=a=>out.push({kind:'coin',n:Math.max(1,Math.round(a*(1+n*.15)))});
+  const coin=a=>out.push({kind:'coin',n:Math.max(1,Math.round(a*.5*(1+n*.15)))});
   const pot=p=>{if(P.mpot<P.mpotMax&&Math.random()<p)out.push({kind:'mpot'});};
   const stone=(p,boost)=>{if(Math.random()<p)out.push({kind:'fstone',tier:stoneTier(n,boost)});};
   if(src==='norm'){coin(rand(2,5));pot(DR.potN);stone(DR.stoneN);}
@@ -2904,7 +2928,7 @@ function separateEnemies(){
 }
 
 /* ---------- Loot ---------- */
-const CHESTG=new THREE.BoxGeometry(.7,.5,.5),COING=new THREE.CylinderGeometry(.17,.17,.05,12),GEM=new THREE.OctahedronGeometry(.24),ORBG=new THREE.SphereGeometry(.2,10,8),GEMG=new THREE.CylinderGeometry(.16,.16,.34,6),BEAMG=new THREE.CylinderGeometry(.05,.05,7,6,1,true);
+const CHESTG=new THREE.BoxGeometry(.7,.5,.5),COING=new THREE.CylinderGeometry(.17,.17,.05,12),GEM=new THREE.OctahedronGeometry(.24),ORBG=new THREE.SphereGeometry(.2,10,8),GEMG=new THREE.CylinderGeometry(.16,.16,.34,6),BEAMG=new THREE.CylinderGeometry(.05,.05,3.2,6,1,true);
 function gemName(g){const q=(GEM_RAR[g.rar||'norm']||GEM_RAR.norm).name;return (q?q+' ':'')+(g.kind==='skill'?(g.evo?EVO[g.key]:SKILLS[g.key].name):SUPPORTS[g.key].name);}
 function gemHex(g){return g.kind==='skill'?SKILLS[g.key].color:0x4fe0b0;}
 function lootInfo(d){
@@ -2921,7 +2945,7 @@ function spawnLoot(d,x,z){
   const dd=Math.hypot(x,z);if(dd>R-2.5){x*=(R-2.5)/dd;z*=(R-2.5)/dd;}
   const geo=d.kind==='chest'?CHESTG:d.kind==='orb'||d.kind==='mpot'?ORBG:d.kind==='fstone'?GEM:d.kind==='gem'?GEMG:d.kind==='coin'?COING:GEM;
   const gem=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:hex}));gem.position.y=.7;if(d.kind==='coin'){gem.rotation.order='YXZ';gem.rotation.x=Math.PI/2;}g.add(gem);
-  const beam=new THREE.Mesh(BEAMG,new THREE.MeshBasicMaterial({color:hex,transparent:true,opacity:inf.faint?.14:.34,blending:THREE.AdditiveBlending,depthWrite:false}));beam.position.y=3.5;g.add(beam);
+  const beam=new THREE.Mesh(BEAMG,new THREE.MeshBasicMaterial({color:hex,transparent:true,opacity:inf.faint?.14:.34,blending:THREE.AdditiveBlending,depthWrite:false}));beam.position.y=1.6;if((d.kind==='item'&&(d.it.rarity==='mythic'||d.it.rarity==='unique'))||(d.kind==='orb'&&(d.key==='divine'||d.key==='divlens'||d.key==='gemcut'||d.key==='ascend')))g.add(beam);
   const gl=makeGlow(hex,1.5,.7);gl.position.y=.7;g.add(gl);
   if(d.kind==='chest'){gem.scale.setScalar(2.3);gl.scale.multiplyScalar(2);beam.scale.set(3,1.4,3);}
   g.position.set(x,groundY(x,z),z);scene.add(g);loot.push({d,inf,g,gem,beam,t:rand(0,6),born:G.t});
@@ -2945,7 +2969,7 @@ function updateLoot(dt){
     }
     else if(d.kind==='orb'){P.cur[d.key]=(P.cur[d.key]|0)+1;toast('Picked up '+ORBS[d.key].name,hx);took=true;}
     else if(d.kind==='gem'){
-      if(P.gems.length<40){P.gems.push(d.gem);toast('Gem: '+gemName(d.gem)+(d.gem.lvl>1?' (level '+d.gem.lvl+')':''),hx);took=true;}
+      if(P.gems.length<GEM_POUCH){P.gems.push(d.gem);toast('Gem: '+gemName(d.gem)+(d.gem.lvl>1?' (level '+gemLv(d.gem)+')':''),hx);took=true;}
       else if(mag){l.over=true;}
       else if(!l.warned||G.t-l.warned>4){l.warned=G.t;toast('Your gem pouch is full.','#ff6f61');}
     }else{
@@ -2971,6 +2995,7 @@ function endWave(){
   if(P.flask<P.flaskMax)P.flask++;
   banner('Wave '+w.n+' cleared',w.n>=FORGE_FLOOR?'The Forging Room portal is open':'Collect your spoils');
   if(w.n%5===0){P.points++;toast('Wave '+w.n+' milestone: +1 passive point','#ffd24a');}
+  if(G.asc||G.ascReady){G.ascPts++;if(w.n%5!==0)toast('+1 ascendancy point','#c58bff');}
   if(w.n===FORGE_FLOOR)toast('Forging Room unlocked. Step into the portal between waves.','#ff9a4a');
   const a=Math.random()*6.283;
   dropList(makeDrops('wave',w.n),P.pos.x+Math.cos(a)*5,P.pos.z+Math.sin(a)*5);
@@ -3871,10 +3896,10 @@ function unequip(slot){
   const free=P.bag.indexOf(null);if(free<0){toast('Bag is full','#ff6f61');sfx('deny');return;}
   P.bag[free]=it;P.equip[slot]=null;recalc();sfx('equip');renderGear();
 }
-const SELL_BASE=(()=>{const o={};for(const k in RARITY)o[k]=RARITY[k].sell;return o;})(),BAG_STEP=10,BAG_MAX=200;
+const SELL_BASE=(()=>{const o={};for(const k in RARITY)o[k]=RARITY[k].sell;return o;})(),BAG_STEP=20,BAG_MAX=1000;
 let SELL_CONF=null;
 const sellValue=it=>Math.round(SELL_BASE[it.rarity]*(1+it.ilvl*.12)*(1+(it.forge|0)*.08));
-const bagCost=()=>80+60*P.bagBuys;
+const bagCost=()=>80+90*P.bagBuys;
 function sellItem(i){
   const it=P.bag[i];if(!it)return;
   const v=sellValue(it);P.coins+=v;P.bag[i]=null;sfx('pickup');SELL_CONF=null;
@@ -3970,7 +3995,7 @@ function renderGear(){
     const btns=[];P.bag.forEach((it,i)=>{if(it&&it.slot===sl)btns.push('<button class="itm has" data-nav data-id="bag:'+i+'" data-bag="'+i+'" data-r="'+it.rarity+'" aria-label="'+it.name+'">'+itemIcon(it)+((it.forge|0)>=FORGE_MAX?'<span class="lk">'+LOCK+'</span>':'')+'</button>');});
     return btns.length?'<h3 class="cat">'+SLOT_NAMES[sl]+' <span>'+btns.length+'</span></h3><div class="baggrid">'+btns.join('')+'</div>':'';
   }).join('');
-  root.innerHTML=statsHTML()+'<div class="gtop"><div><h3>Equipped</h3><div class="eqgrid">'+eq+'</div></div><div><h3>Item</h3><div class="info" id="itemInfo"><p class="dim">Hover or select an item to inspect it. <b>Right click a bag item to sell it.</b></p></div></div></div><div class="bagwrap"><div class="bagbar"><h3>Bag ('+used+'/'+P.bag.length+')</h3><span class="emb">Coins <b>'+P.coins+'</b></span><button class="btn sm" data-nav data-id="buybag" id="b-buybag"'+(P.bag.length>=BAG_MAX?' disabled':'')+'>'+(P.bag.length>=BAG_MAX?'Bag is maximum':'Buy '+BAG_STEP+' slots · '+bagCost())+'</button>'+['common','magic'].map(r=>{const c=P.bag.filter(x=>x&&x.rarity===r);const v=c.reduce((t,x)=>t+sellValue(x),0);return '<button class="btn sm'+(c.length?'':' off')+'" data-nav data-id="sell:'+r+'" data-sell="'+r+'">'+(SELL_CONF===r?'Click again: sell '+c.length+' for '+v:'Sell all '+RARITY[r].name+(c.length?' ('+c.length+')':''))+'</button>';}).join('')+'</div><div class="trash only-kbm">Drag an item here to sell it</div>'+(groups||'<p class="dim">Your bag is empty. Walk into loot beams in the hall to fill it.</p>')+'</div>';
+  root.innerHTML=statsHTML()+'<div class="gtop"><div><h3>Equipped</h3><div class="eqgrid">'+eq+'</div></div><div><h3>Item</h3><div class="info" id="itemInfo"><p class="dim">Hover or select an item to inspect it. <b>Right click a bag item to sell it.</b></p></div></div></div><div class="bagwrap"><div class="bagbar"><h3>Bag ('+used+'/'+P.bag.length+')</h3><span class="emb">Coins <b>'+P.coins+'</b></span><button class="btn sm" data-nav data-id="buybag" id="b-buybag"'+(P.bag.length>=BAG_MAX?' disabled':'')+'>'+(P.bag.length>=BAG_MAX?'Bag is maximum':'Buy '+BAG_STEP+' slots · '+bagCost())+'</button>'+Object.keys(RARITY).map(r=>{const c=P.bag.filter(x=>x&&x.rarity===r);const v=c.reduce((t,x)=>t+sellValue(x),0);return '<button class="btn sm'+(c.length?'':' off')+'" data-nav data-id="sell:'+r+'" data-sell="'+r+'">'+(SELL_CONF===r?'Click again: sell '+c.length+' for '+v:'Sell all '+RARITY[r].name+(c.length?' ('+c.length+')':''))+'</button>';}).join('')+'</div><div class="trash only-kbm">Drag an item here to sell it</div>'+(groups||'<p class="dim">Your bag is empty. Walk into loot beams in the hall to fill it.</p>')+'</div>';
   $$('.itm',root).forEach(b=>{
     const isBag=b.dataset.bag!==undefined;
     const get=()=>isBag?P.bag[+b.dataset.bag]:P.equip[b.dataset.slot];
@@ -4067,11 +4092,11 @@ function gemInfoHTML(g){
   const bonusH=((g.bonus&&g.bonus.length)?'<ul class="mods">'+g.bonus.map(x=>'<li>'+bonusText(x)+'<small>prism bonus</small></li>').join('')+'</ul>':'')+(((g.lensStats&&g.lensStats.length)||(g.lensFx&&g.lensFx.length))?'<ul class="mods">'+(g.lensStats||[]).map(x=>'<li>'+bonusText(x)+'<small>lens bonus</small></li>').join('')+(g.lensFx||[]).map(x=>'<li>'+fxText(x)+'<small>lens</small></li>').join('')+'</ul>':'');
   if(g.kind==='skill'){
     const sk=SKILLS[g.key],c=skillCalc(g,[],P.stats,P.level);
-    h+='<p class="sub">'+(g.evo?'Evolved skill gem':'Skill gem')+' · level '+g.lvl+' · '+sk.tags.filter(t=>t!=='dmg').join(', ')+'</p><p>'+sk.desc+'</p>';
+    h+='<p class="sub">'+(g.evo?'Evolved skill gem':'Skill gem')+' · level '+gemLv(g)+' · '+sk.tags.filter(t=>t!=='dmg').join(', ')+'</p><p>'+sk.desc+'</p>';
     h+='<div class="cmp">'+(sk.dmg?'<div><span>Hit damage</span><b>'+c.hit.toFixed(1)+'</b></div>':'')+'<div><span>Mana cost</span><b>'+c.cost+'</b></div><div><span>Cooldown</span><b>'+c.cast.toFixed(2)+'s</b></div>'+(sk.dmg?'<div><span>Stagger power</span><b>'+(c.stunMult>=2?'Heavy':c.stunMult>=1?'Medium':'Light')+'</b></div>':'')+'<div><span>Support sockets</span><b>'+socketsFor(g.lvl)+'</b></div></div>';
   }else{
     const d=SUPPORTS[g.key];
-    h+='<p class="sub">Support gem · level '+g.lvl+'</p><ul class="mods">'+supportLines(d).map(t=>'<li>'+t+'</li>').join('')+'</ul>';
+    h+='<p class="sub">Support gem · level '+gemLv(g)+'</p><ul class="mods">'+supportLines(d).map(t=>'<li>'+t+'</li>').join('')+'</ul>';
     h+='<p class="small">Works with: '+d.req.map(t=>({proj:'projectile',dmg:'damaging',area:'area',guard:'guard'}[t]||t)).join(' or ')+' skills.</p>';
   }
   h+=bonusH;
@@ -4099,15 +4124,15 @@ function renderSkills(){
   const list=CAT_ORDER.map(cat=>{
     const gs=P.gems.filter(g=>gemCat(g)===cat).sort((x,y)=>gemName(x).localeCompare(gemName(y)));
     if(!gs.length)return '';
-    return '<h3 class="cat">'+cat+' <span>'+gs.length+'</span></h3><div class="gemgrid">'+gs.map(g=>'<button class="gem '+g.kind+(g.evo?' evo':'')+(g.at?' used':'')+(held===g.id?' held':'')+'" data-nav data-id="gem:'+g.id+'" data-gem="'+g.id+'" style="--c:'+hex6(gemHex(g))+'"><i class="gi">'+gemIcon(g)+'</i><span class="gn">'+gemName(g)+'</span><span class="gl">Lv '+g.lvl+(g.at?' · slot '+(g.at[0]+1):'')+'</span></button>').join('')+'</div>';
+    return '<h3 class="cat">'+cat+' <span>'+gs.length+'</span></h3><div class="gemgrid">'+gs.map(g=>'<button class="gem '+g.kind+(g.evo?' evo':'')+(g.at?' used':'')+(held===g.id?' held':'')+'" data-nav data-id="gem:'+g.id+'" data-gem="'+g.id+'" style="--c:'+hex6(gemHex(g))+'"><i class="gi">'+gemIcon(g)+'</i><span class="gn">'+gemName(g)+'</span><span class="gl">Lv '+gemLv(g)+(g.at?' · slot '+(g.at[0]+1):'')+'</span></button>').join('')+'</div>';
   }).join('');
   const rows=P.slots.map((sl,i)=>{
     const n=sl.gem?socketsFor(sl.gem.lvl):0;
     let h='<div class="srow"><div class="skey">'+SLOT_LABEL[i]+'</div>';
-    h+='<button class="sock act'+(sl.gem?' has':'')+(sl.gem&&held===sl.gem.id?' held':'')+'" data-nav'+(i===0?' data-first':'')+' data-id="sock:'+i+':-1" data-si="'+i+'" data-sj="-1"'+(sl.gem?' style="--c:'+hex6(gemHex(sl.gem))+'"':'')+'>'+(sl.gem?'<span><i class="gi">'+gemIcon(sl.gem)+'</i>'+gemName(sl.gem)+'<br><small>Lv '+sl.gem.lvl+'</small></span>':'<span>Skill gem</span>')+'</button>';
+    h+='<button class="sock act'+(sl.gem?' has':'')+(sl.gem&&held===sl.gem.id?' held':'')+'" data-nav'+(i===0?' data-first':'')+' data-id="sock:'+i+':-1" data-si="'+i+'" data-sj="-1"'+(sl.gem?' style="--c:'+hex6(gemHex(sl.gem))+'"':'')+'>'+(sl.gem?'<span><i class="gi">'+gemIcon(sl.gem)+'</i>'+gemName(sl.gem)+'<br><small>Lv '+gemLv(sl.gem)+'</small></span>':'<span>Skill gem</span>')+'</button>';
     for(let j=0;j<4;j++){
       const g=sl.sup[j],locked=j>=n,bad=g&&sl.gem&&!compat(SKILLS[sl.gem.key],SUPPORTS[g.key]);
-      h+='<button class="sock sup'+(g?' has':'')+(locked?' locked':'')+(bad?' bad':'')+(g&&held===g.id?' held':'')+'" data-nav data-id="sock:'+i+':'+j+'" data-si="'+i+'" data-sj="'+j+'"'+(g?' style="--c:'+hex6(gemHex(g))+'"':'')+'>'+(g?'<span><i class="gi">'+gemIcon(g)+'</i>'+gemName(g)+'<br><small>Lv '+g.lvl+(bad?' · inactive':'')+'</small></span>':'<span>'+(locked?'Locked':'Support')+'</span>')+'</button>';
+      h+='<button class="sock sup'+(g?' has':'')+(locked?' locked':'')+(bad?' bad':'')+(g&&held===g.id?' held':'')+'" data-nav data-id="sock:'+i+':'+j+'" data-si="'+i+'" data-sj="'+j+'"'+(g?' style="--c:'+hex6(gemHex(g))+'"':'')+'>'+(g?'<span><i class="gi">'+gemIcon(g)+'</i>'+gemName(g)+'<br><small>Lv '+gemLv(g)+(bad?' · inactive':'')+'</small></span>':'<span>'+(locked?'Locked':'Support')+'</span>')+'</button>';
     }
     return h+'</div>';
   }).join('');
@@ -4159,7 +4184,7 @@ function passiveTotals(){
 }
 const BR_LABEL={pyre:'Pyre · fire',rime:'Rime · cold',storm:'Storm · lightning',force:'Force · physical',vital:'Vital · life',guard:'Guard · defence',arcane:'Arcane · mana and speed'};
 function bindRows(root,asc){
-  $$('.prow',root).forEach(b=>{
+  $$('.prow,.rkt',root).forEach(b=>{
     const id=b.dataset.node,n=asc?ANODE[id]:NODE[id];
     b.addEventListener('click',()=>{
       const ok=asc?canAllocAsc(id):canAlloc(id),pts=asc?G.ascPts:P.points;
@@ -4206,7 +4231,7 @@ function renderAsc(){
   const box=$('#ascBox');if(!box)return;
   const act=document.activeElement,fid=act&&act.dataset?act.dataset.id:null;
   if(!G.asc&&!G.ascReady){
-    box.innerHTML='<h3>Ascendancy</h3><p class="dim">Defeat the Bone Construct on wave 5 to unlock an ascendancy. Each boss after that grants 2 more points.</p>';return;
+    box.innerHTML='<h3>Ascendancy</h3><p class="dim">Defeat the Bone Construct on wave 5 to unlock an ascendancy. Each boss after that grants 2 more points, and every cleared wave grants 1.</p>';return;
   }
   if(!G.asc){
     box.innerHTML='<h3>Choose your ascendancy</h3><p class="small">This choice lasts for the rest of the run.</p><div class="asccards">'+
@@ -4214,8 +4239,19 @@ function renderAsc(){
     $$('.asccard',box).forEach(b=>b.addEventListener('click',()=>chooseAsc(b.dataset.asc)));
     return;
   }
-  const A=ASC[G.asc];
-  box.innerHTML='<h3>Ascendancy: '+A.name+' · <b style="color:var(--ember-hot)">'+G.ascPts+'</b> point'+(G.ascPts===1?'':'s')+'</h3><div class="plist asclist">'+A.list.filter(n=>!n.start).map(n=>nodeRow(n,P.ascAlloc,canAllocAsc,'ascendancy point',G.ascPts)).join('')+'</div>';
+  const A=ASC[G.asc],nodes=A.list.filter(n=>!n.start),minor=nodes.filter(n=>n.kind!=='k'),keys=nodes.filter(n=>n.kind==='k');
+  const row=n=>nodeRow(n,P.ascAlloc,canAllocAsc,'ascendancy point',G.ascPts);
+  const owned=A.ranks.filter(n=>P.ascAlloc.has(n.id)).length,next=A.ranks[owned];
+  const R=ASC_RK[G.asc],msn=modText({stat:R.ms[0],value:R.ms[1]});
+  const tiles=A.ranks.map(n=>{const on=P.ascAlloc.has(n.id),can=!on&&canAllocAsc(n.id);
+    return '<button class="rkt'+(on?' on':can?' can':'')+(n.rank%10===0?' ms':'')+'" data-nav data-id="node:'+n.id+'" data-node="'+n.id+'" style="--h:'+n.hue+'" title="Rank '+n.rank+': '+n.mods.map(modText).join(' · ')+'">'+n.rank+'</button>';}).join('');
+  box.innerHTML='<h3>Ascendancy: '+A.name+' · <b style="color:var(--ember-hot)">'+G.ascPts+'</b> point'+(G.ascPts===1?'':'s')+'</h3>'+
+    '<h4 class="asch">Ascendancy passives <span>'+minor.filter(n=>P.ascAlloc.has(n.id)).length+'/'+minor.length+'</span></h4><div class="plist asclist">'+minor.map(row).join('')+'</div>'+
+    '<h4 class="asch">Keystone</h4><div class="plist asclist">'+keys.map(row).join('')+'</div>'+
+    '<h4 class="asch">Ascendancy ranks <span>'+owned+'/'+ASC_RANKS+'</span></h4>'+
+    '<p class="small">Take ranks in order, 1 point each. '+(next?'Next, rank '+next.rank+': <b>'+next.mods.map(modText).join(' · ')+'</b>. ':'All ranks taken. ')+'Every 10th rank also grants '+msn+'. Each cleared wave grants 1 point and each boss grants 2.</p>'+
+    '<div class="rkgrid">'+tiles+'</div><div class="btnrow" style="margin-top:8px"><button class="btn sm'+(next&&G.ascPts>0?'':' off')+'" data-nav data-id="rk:all" id="b-rkall">Take all ranks I can afford</button></div>';
+  $('#b-rkall').addEventListener('click',()=>{let n=0;while(G.ascPts>0){const nx=A.ranks.find(r=>!P.ascAlloc.has(r.id));if(!nx||!canAllocAsc(nx.id))break;P.ascAlloc.add(nx.id);G.ascPts--;n++;}if(n){recalc();sfx('node');toast('Took '+n+' ascendancy rank'+(n>1?'s':''),'#c58bff');refreshTree();}else sfx('deny');});
   bindRows(box,true);
   const again=fid&&box.querySelector('[data-id="'+fid+'"]');
   if(again)again.focus({preventScroll:true});
@@ -4240,10 +4276,11 @@ function shopList(){
   });
   ORB_KEYS.forEach(k=>L.push({id:'orb:'+k,name:ORBS[k].name,desc:ORBS[k].desc,cost:ORB_PRICE[k]||80,color:ORBS[k].color,can:()=>null,buy:()=>{P.cur[k]=(P.cur[k]|0)+1;}}));
   [0,1,2].forEach(t=>L.push({id:'fs:'+t,name:FSTONE[t].name,desc:'Forge stone: +'+FSTONE[t].lo+' to +'+FSTONE[t].hi+' forge levels on one item.',cost:FS_PRICE[t],color:FSTONE[t].color,can:()=>null,buy:()=>{P.fs[t]++;}}));
-  L.push({id:'vortex',name:'Void Grenade',desc:'Skill gem. Throw it to open a vortex that sucks enemies in. Socket it in any skill slot.',cost:3000,fixed:true,color:0xa070ff,can:()=>P.gems.length<40?null:'Your gem pouch is full.',buy:()=>{P.gems.push(makeGem('skill','vortex',Math.max(1,P.level)>1?1:1));}});
-  L.push({id:'gem',name:'Mystery gem',desc:'A random skill or support gem.',cost:90,color:0x4fe0b0,can:()=>P.gems.length<40?null:'Your gem pouch is full.',buy:()=>{P.gems.push(randomGem(Math.max(1,P.level+2)));}});
+  L.push({id:'vortex',name:'Void Grenade',desc:'Skill gem. Throw it to open a vortex that sucks enemies in. Socket it in any skill slot.',cost:3000,fixed:true,color:0xa070ff,can:()=>P.gems.length<GEM_POUCH?null:'Your gem pouch is full.',buy:()=>{P.gems.push(makeGem('skill','vortex',Math.max(1,P.level)>1?1:1));}});
+  L.push({id:'gem',name:'Mystery gem',desc:'A random skill or support gem.',cost:90,color:0x4fe0b0,can:()=>P.gems.length<GEM_POUCH?null:'Your gem pouch is full.',buy:()=>{P.gems.push(randomGem(Math.max(1,P.level+2)));}});
   L.push({id:'item',name:'Mystery item',desc:'A random Magic or Rare item for your bag.',cost:110,color:0xf0b64a,can:()=>shopFreeBag()?null:'Your bag is full.',buy:()=>{P.bag[P.bag.indexOf(null)]=rollItem(Math.max(1,P.level+2),Math.random()<.35?'rare':'magic');}});
   L.push({id:'slots',name:BAG_STEP+' bag slots',desc:'Make your bag bigger. Each purchase costs more.',cost:bagCost(),color:0xcfc6b8,can:()=>P.bag.length<BAG_MAX?null:'Your bag is at its maximum size.',buy:()=>{P.bagBuys++;for(let k=0;k<BAG_STEP;k++)P.bag.push(null);}});
+  L.forEach(x=>{if(x.id.indexOf('orb:')===0&&(ORB_TIER[x.id.slice(4)]|0)>=2)x.cost=Math.round(x.cost*1.25);else if(x.id==='fs:2')x.cost=Math.round(x.cost*1.25);});
   L.forEach(x=>{if(!x.fixed)x.cost=Math.round(x.cost*1.05);});
   return L;
 }
@@ -4267,7 +4304,7 @@ function renderShop(){
 /* ----- forge ----- */
 const FS_PRICE=[60,150,380,900,2200];
 let FORGE_SEL=null,FORGE_MSG=null;
-function forgeSelItem(){if(!FORGE_SEL)return null;return FORGE_SEL.src==='eq'?P.equip[FORGE_SEL.slot]||null:P.bag[FORGE_SEL.i]||null;}
+function forgeSelItem(){if(!FORGE_SEL||FORGE_SEL.src!=='eq')return null;return P.equip[FORGE_SEL.slot]||null;}
 const inForgeRoom=()=>G.ui==='forge';
 function doForge(tier){
   const it=forgeSelItem();if(!it){sfx('deny');FORGE_MSG={t:'Choose an item first.',bad:true};renderForgeAll();return false;}
@@ -4292,7 +4329,6 @@ function renderForge(root,room){
   if(FORGE_SEL&&!forgeSelItem())FORGE_SEL=null;
   const tiles=[];
   SLOTS.forEach(sl=>{const it=P.equip[sl];if(it)tiles.push({k:{src:'eq',slot:sl},it,id:'fi:eq:'+sl});});
-  P.bag.forEach((it,i)=>{if(it)tiles.push({k:{src:'bag',i},it,id:'fi:bag:'+i});});
   const sel=forgeSelItem();
   const same=t=>FORGE_SEL&&FORGE_SEL.src===t.k.src&&(t.k.src==='eq'?FORGE_SEL.slot===t.k.slot:FORGE_SEL.i===t.k.i);
   let right='<h3>Forge</h3>';
@@ -4316,9 +4352,8 @@ function renderForge(root,room){
     if(i<0)return '<div class="efrow" style="opacity:.55"><i>'+IC[sl]+'</i><div class="et"><b>'+SLOT_NAMES[sl]+'</b><small>Empty</small></div></div>';
     const t=tiles[i],f=it.forge|0;
     return '<button class="efrow'+(same(t)?' fsel':'')+'" data-nav'+(i===0?' data-first':'')+' data-id="'+t.id+'" data-fi="'+i+'" style="color:var(--r-'+it.rarity+')"><i>'+itemIcon(it)+'</i><div class="et"><b>'+(f?'+'+f+' ':'')+it.name+'</b><small>'+SLOT_NAMES[sl]+' · '+RARITY[it.rarity].name+' · ilvl '+it.ilvl+'</small></div>'+(f>=FORGE_MAX?'<span class="lkx">'+LOCK+' Maxed</span>':'')+'</button>';}).join('');
-  const bagTiles=tiles.map((t,i)=>t.k.src==='bag'?tileBtn(t,i):'').join('');
   root.innerHTML='<div class="shophead"><h3>'+(room?'Forging Room':'Forge')+'</h3><span class="emb">Coins <b>'+P.coins+'</b></span><span class="small">Forge stones drop from enemies. Reach wave '+FORGE_FLOOR+' to open the Forging Room between waves.</span></div>'+
-    '<div class="forgewrap"><div><h3>Equipped</h3>'+eqRows+'<h3>Bag</h3><div class="flist">'+(bagTiles||'<p class="dim">Your bag is empty.</p>')+'</div></div><div>'+right+'</div></div>';
+    '<div class="forgewrap"><div><h3>Equipped</h3>'+eqRows+'<p class="small">Only equipped gear can be forged. Equip an item from your bag first.</p></div><div>'+right+'</div></div>';
   $$('[data-fi]',root).forEach(b=>b.addEventListener('click',()=>{const t=tiles[+b.dataset.fi];FORGE_SEL=t.k;FORGE_MSG=null;sfx('equip');renderForgeAll();}));
   $$('[data-stone]',root).forEach(b=>b.addEventListener('click',()=>doForge(+b.dataset.stone)));
   $$('[data-buys]',root).forEach(b=>b.addEventListener('click',()=>buyStone(+b.dataset.buys)));
@@ -4370,16 +4405,56 @@ function fuseErr(a,b){
   if(!a||!b)return 'Choose two gems.';
   if(a===b)return 'Choose two different gems.';
   if(a.kind!==b.kind||a.key!==b.key)return 'Both gems must be the same gem.';
-  if(a.lvl>=GEM_MAX_LVL&&b.lvl>=GEM_MAX_LVL)return 'Both gems are already at the maximum level.';
+  const am=a.lvl>=GEM_MAX_LVL,bm=b.lvl>=GEM_MAX_LVL;
+  if(am!==bm)return 'A level '+GEM_MAX_LVL+' gem can only combine with another level '+GEM_MAX_LVL+' copy. Combining two of them raises its ascension rank.';
+  if(am&&bm&&Math.max(a.asc|0,b.asc|0)>=GEM_MAX_ASC)return 'That gem is already at its maximum ascension rank (+'+GEM_MAX_ASC+').';
   return null;
 }
-function fuseResult(a,b){const ra=GEM_RAR[a.rar||'norm'].rank,rb=GEM_RAR[b.rar||'norm'].rank;return {lvl:Math.min(GEM_MAX_LVL,a.lvl+b.lvl),evo:!!(a.evo||b.evo),rar:GEM_RAR_ORDER[Math.max(ra,rb)]};}
+function fuseResult(a,b){
+  const ra=GEM_RAR[a.rar||'norm'].rank,rb=GEM_RAR[b.rar||'norm'].rank,both=a.lvl>=GEM_MAX_LVL&&b.lvl>=GEM_MAX_LVL;
+  return {lvl:Math.min(GEM_MAX_LVL,a.lvl+b.lvl),asc:both?Math.max(a.asc|0,b.asc|0)+1:0,evo:!!(a.evo||b.evo),rar:GEM_RAR_ORDER[Math.max(ra,rb)]};
+}
+// merges two gems with no UI; the socketed one survives
+function mergeGems(a,b){
+  const keep=(!a.at&&b.at)?b:a,gone=keep===a?b:a,r=fuseResult(a,b),up=r.asc>0;
+  keep.lvl=r.lvl;keep.evo=r.evo;keep.rar=r.rar;keep.asc=r.asc;
+  const cap=5+r.asc;
+  keep.bonus=(keep.bonus||[]).concat(gone.bonus||[]).slice(0,cap);keep.lensStats=(keep.lensStats||[]).concat(gone.lensStats||[]).slice(0,4);keep.lensFx=(keep.lensFx||[]).concat(gone.lensFx||[]).slice(0,4);
+  if(up)keep.bonus.push(rollBonus(keep));
+  detachGem(gone);const i=P.gems.indexOf(gone);if(i>=0)P.gems.splice(i,1);
+  return keep;
+}
 function combineGems(a,b){
   const e=fuseErr(a,b);if(e){sfx('deny');setMsg(e,true);return false;}
-  const keep=(!a.at&&b.at)?b:a,gone=keep===a?b:a,r=fuseResult(a,b);
-  keep.lvl=r.lvl;keep.evo=r.evo;keep.rar=r.rar;keep.bonus=(keep.bonus||[]).concat(gone.bonus||[]).slice(0,5);keep.lensStats=(keep.lensStats||[]).concat(gone.lensStats||[]).slice(0,4);keep.lensFx=(keep.lensFx||[]).concat(gone.lensFx||[]).slice(0,4);detachGem(gone);
-  const i=P.gems.indexOf(gone);if(i>=0)P.gems.splice(i,1);
-  FUSE=[0,0];recalc();sfx('socket');toast('Combined into '+gemName(keep)+' (level '+keep.lvl+')',hex6(gemHex(keep)));renderEvolve();return true;
+  const keep=mergeGems(a,b);
+  FUSE=[0,0];recalc();sfx('socket');toast('Combined into '+gemName(keep)+' (level '+gemLv(keep)+')',hex6(gemHex(keep)));renderEvolve();return true;
+}
+// Combines every gem it can without wasting levels: lower gems pack up to level 10, then spare level 10 copies raise ascension.
+function autoCombineGems(){
+  let merges=0;const groups={};P.gems.forEach(g=>{(groups[g.kind+g.key]=groups[g.kind+g.key]||[]).push(g);});
+  for(const k in groups){
+    for(let guard=0;guard<500;guard++){
+      const list=groups[k].filter(g=>P.gems.indexOf(g)>=0);let done=false;
+      const low=list.filter(g=>g.lvl<GEM_MAX_LVL).sort((x,y)=>(y.at?1:0)-(x.at?1:0)||y.lvl-x.lvl);
+      for(const kp of low){
+        const o=low.filter(g=>g!==kp&&!(kp.at&&g.at)&&kp.lvl+g.lvl<=GEM_MAX_LVL).sort((x,y)=>y.lvl-x.lvl)[0];
+        if(o){const r=mergeGems(kp,o);groups[k]=groups[k].filter(g=>P.gems.indexOf(g)>=0);merges++;done=true;break;}
+      }
+      if(done)continue;
+      const top=list.filter(g=>g.lvl>=GEM_MAX_LVL).sort((x,y)=>(y.at?1:0)-(x.at?1:0)||(y.asc|0)-(x.asc|0));
+      for(const kp of top){
+        const o=top.filter(g=>g!==kp&&!(kp.at&&g.at)&&!fuseErr(kp,g)).sort((x,y)=>(x.asc|0)-(y.asc|0))[0];
+        if(o){mergeGems(kp,o);merges++;done=true;break;}
+      }
+      if(!done)break;
+    }
+  }
+  return merges;
+}
+function autoCombineClick(){
+  const n=autoCombineGems();
+  if(!n){sfx('deny');setMsg('Nothing to combine. Level 10 gems need another level 10 copy, and lower gems only merge when their levels fit within 10.',true);return;}
+  FUSE=[0,0];recalc();sfx('socket');toast('Auto-combined '+n+' gem'+(n>1?'s':''),'#9fe0ff');renderEvolve();
 }
 function fusePick(g){
   const a=gemById(FUSE[0]),b=gemById(FUSE[1]);
@@ -4403,23 +4478,23 @@ function renderEvolve(){
   const cost=Object.keys(EVO_COST).map(k=>EVO_COST[k]+' '+ORBS[k].name).join(' + ');
   const rows=sk.length?sk.map((g,i)=>{
     const err=evoErr(g);
-    return '<div class="erow'+(g.evo?' done':'')+'" style="--c:'+hex6(gemHex(g))+'"><i class="gi">'+gemIcon(g)+'</i><div class="et"><b>'+gemName(g)+'</b><small>Level '+g.lvl+(g.at?' · slot '+(g.at[0]+1):'')+'</small><span>'+(g.evo?'Evolved: ':'Becomes '+EVO[g.key]+': ')+evoLines(g.key).join(', ')+'</span></div>'+
+    return '<div class="erow'+(g.evo?' done':'')+'" style="--c:'+hex6(gemHex(g))+'"><i class="gi">'+gemIcon(g)+'</i><div class="et"><b>'+gemName(g)+'</b><small>Level '+gemLv(g)+(g.at?' · slot '+(g.at[0]+1):'')+'</small><span>'+(g.evo?'Evolved: ':'Becomes '+EVO[g.key]+': ')+evoLines(g.key).join(', ')+'</span></div>'+
       (g.evo?'<span class="tag">Evolved</span>':'<button class="btn sm'+(err?' off':'')+'" data-nav'+(i===0?' data-first':'')+' data-id="evo:'+g.id+'" data-evo="'+g.id+'" title="'+(err||'Evolve this gem')+'">Evolve</button>')+'</div>';
   }).join(''):'<p class="dim">You have no skill gems yet.</p>';
   const a=gemById(FUSE[0]),b=gemById(FUSE[1]);
-  const slot=(g,n)=>'<button class="fslot'+(g?' has':'')+'" data-nav data-id="fuse:'+n+'" data-fs="'+n+'"'+(g?' style="--c:'+hex6(gemHex(g))+'"':'')+'>'+(g?'<i class="gi">'+gemIcon(g)+'</i><span>'+gemName(g)+'<small>Level '+g.lvl+(g.evo?' · evolved':'')+'</small></span>':'<span>Gem '+(n?'B':'A')+'<small>Click a gem below</small></span>')+'</button>';
-  let prev='<p class="small">Combine two copies of the same gem. Their levels add up, to a maximum of 5. The second gem is used up.</p>';
+  const slot=(g,n)=>'<button class="fslot'+(g?' has':'')+'" data-nav data-id="fuse:'+n+'" data-fs="'+n+'"'+(g?' style="--c:'+hex6(gemHex(g))+'"':'')+'>'+(g?'<i class="gi">'+gemIcon(g)+'</i><span>'+gemName(g)+'<small>Level '+gemLv(g)+(g.evo?' · evolved':'')+'</small></span>':'<span>Gem '+(n?'B':'A')+'<small>Click a gem below</small></span>')+'</button>';
+  let prev='<p class="small">Combine two copies of the same gem. Their levels add up, to a maximum of '+GEM_MAX_LVL+'. A level '+GEM_MAX_LVL+' gem only combines with another level '+GEM_MAX_LVL+' copy, and each such pair raises its ascension rank (+1 gem level and a new bonus stat, up to +'+GEM_MAX_ASC+'). The second gem is used up.</p>';
   if(a&&b){const e=fuseErr(a,b);if(e)prev='<p class="small warn">'+e+'</p>';else{const r=fuseResult(a,b);prev='<p class="small">Result: <b>'+gemName(a)+'</b> at level <b>'+r.lvl+'</b>'+(r.evo?' (evolved)':'')+'. '+(a.at||b.at?'The socketed gem stays in its socket.':'')+'</p>';}}
   const cnt={};P.gems.forEach(g=>{const k=g.kind+g.key;cnt[k]=(cnt[k]|0)+1;});
   const pool=P.gems.filter(g=>cnt[g.kind+g.key]>1);
   const list=CAT_ORDER.map(cat=>{
     const gs=pool.filter(g=>gemCat(g)===cat).sort((x,y)=>gemName(x).localeCompare(gemName(y))||x.lvl-y.lvl);
     if(!gs.length)return '';
-    return '<h3 class="cat">'+cat+' <span>'+gs.length+'</span></h3><div class="gemgrid">'+gs.map(g=>'<button class="gem '+g.kind+(g.evo?' evo':'')+((a===g||b===g)?' held':'')+((a&&a!==g&&!b&&(a.kind!==g.kind||a.key!==g.key))?' dimmed':'')+'" data-nav data-id="fg:'+g.id+'" data-gem="'+g.id+'" style="--c:'+hex6(gemHex(g))+'"><i class="gi">'+gemIcon(g)+'</i><span class="gn">'+gemName(g)+'</span><span class="gl">Lv '+g.lvl+(g.at?' · slot '+(g.at[0]+1):'')+'</span></button>').join('')+'</div>';
+    return '<h3 class="cat">'+cat+' <span>'+gs.length+'</span></h3><div class="gemgrid">'+gs.map(g=>'<button class="gem '+g.kind+(g.evo?' evo':'')+((a===g||b===g)?' held':'')+((a&&a!==g&&!b&&(a.kind!==g.kind||a.key!==g.key))?' dimmed':'')+'" data-nav data-id="fg:'+g.id+'" data-gem="'+g.id+'" style="--c:'+hex6(gemHex(g))+'"><i class="gi">'+gemIcon(g)+'</i><span class="gn">'+gemName(g)+'</span><span class="gl">Lv '+gemLv(g)+(g.at?' · slot '+(g.at[0]+1):'')+'</span></button>').join('')+'</div>';
   }).join('');
   const can=a&&b&&!fuseErr(a,b);
   root.innerHTML='<div class="evotop"><div><h3>Evolve a skill gem</h3><p class="small">An evolved gem gets a new name and a big upgrade. Costs '+cost+' and gem level '+EVO_LVL+' or higher.</p>'+rows+'</div>'+
-    '<div><h3>Combine gems</h3><div class="fuse">'+slot(a,0)+'<b class="plus">+</b>'+slot(b,1)+'<button class="btn sm'+(can?'':' off')+'" data-nav data-id="fuse:go" id="b-fuse">Combine</button></div>'+prev+
+    '<div><h3>Combine gems</h3><div class="fuse">'+slot(a,0)+'<b class="plus">+</b>'+slot(b,1)+'<button class="btn sm'+(can?'':' off')+'" data-nav data-id="fuse:go" id="b-fuse">Combine</button><button class="btn sm" data-nav data-id="fuse:auto" id="b-autofuse">Auto-combine all</button></div>'+prev+
     '<h3>Gems you can combine</h3>'+(list||'<p class="dim">You need two copies of the same gem. Gems drop from enemies.</p>')+'</div></div>';
   $$('[data-evo]',root).forEach(bt=>bt.addEventListener('click',()=>{evolveGem(gemById(+bt.dataset.evo));}));
   $$('.fslot',root).forEach(bt=>{
@@ -4429,6 +4504,7 @@ function renderEvolve(){
     bt._drop=p=>fuseDrop(n,gemById(p.id));
   });
   $$('.gem',root).forEach(bt=>{const g=gemById(+bt.dataset.gem);bt.addEventListener('click',()=>fusePick(g));makeDraggable(bt,{t:'gem',id:g.id});});
+  $('#b-autofuse').addEventListener('click',autoCombineClick);
   $('#b-fuse').addEventListener('click',()=>{if(a&&b)combineGems(a,b);else{sfx('deny');setMsg('Choose two copies of the same gem.',true);}});
   const again=fid&&root.querySelector('[data-id="'+fid+'"]');
   if(again)again.focus({preventScroll:true});
@@ -4991,7 +5067,7 @@ async function writeClaim(rec){
 function deliverReward(r){
   const got=[];
   for(const k of ORB_KEYS){if(r.orbs[k]){P.cur[k]=(P.cur[k]|0)+r.orbs[k];got.push(r.orbs[k]+' '+ORBS[k].name);}}
-  if(r.gem){if(P.gems.length<40){const g=randomGem(Math.max(1,P.level+4));P.gems.push(g);got.push(gemName(g));}else got.push('(gem pouch full)');}
+  if(r.gem){if(P.gems.length<GEM_POUCH){const g=randomGem(Math.max(1,P.level+4));P.gems.push(g);got.push(gemName(g));}else got.push('(gem pouch full)');}
   if(r.item){const free=P.bag.indexOf(null);if(free>=0){const it=rollItem(Math.max(1,P.level+2),'rare');P.bag[free]=it;got.push(it.name);}else got.push('(bag full)');}
   refreshOrbBar();return got;
 }
@@ -5082,8 +5158,8 @@ async function admSubmit(){
 }
 function grantGem(kind,key,lvl){
   if(!runActive()){admSay('Start a run first.',true);return false;}
-  if(P.gems.length>=40){admSay('Your gem pouch is full.',true);return false;}
-  const g=makeGem(kind,key,clamp(+lvl||1,1,5));P.gems.push(g);sfx('pickup');admSay('Added '+gemName(g)+' (level '+g.lvl+').');return true;
+  if(P.gems.length>=GEM_POUCH){admSay('Your gem pouch is full.',true);return false;}
+  const g=makeGem(kind,key,clamp(+lvl||1,1,5));P.gems.push(g);sfx('pickup');admSay('Added '+gemName(g)+' (level '+gemLv(g)+').');return true;
 }
 function grantOrb(k,n){
   if(!runActive()||!ORBS[k]){admSay('Start a run first.',true);return false;}
@@ -5183,7 +5259,7 @@ recalc();
 applySettings();
 openScreen('title');
 requestAnimationFrame(loop);
-if(typeof window.__CH_TEST==='function')window.__CH_TEST({ENM,ENEMIES,buildWave,tryCast,CP,CPV,CP_MAX,compCost,compDesc,updateCompanion,shopList,buyShop,hurtPlayer,damageEnemy,compReset,killEnemy,adminSkip,dropList,overSell,pickSpawn,applyGuns,GUNS,KIT,getGunKey:()=>gunKey,R,groundY,MAPS,MAP_CACHE,setMap,mapForWave,PROPS,loadProps,decorateMap,pillars,torchLights,getMap:()=>curMap,G,P,S,enemies,projs,loot,keys,mouseBtn,PAD,startRun,update,updateCamera,updateHUD,loop,spawnEnemy,tryCast,startRoll,useFlask,rollItem,computeStats,CAP,GIVE,ADM,CLASSES,MODELS,modelsOff,loadModels,toggleView,updatePlayerModel,buildModelEnemy,FSTONE,skillCalc,makeGem,forgeItem,forgedMod,forgeFail,doForge,buyStone,renderForge,renderForgeAll,enterForgeRoom,leaveForgeRoom,updateForgePortal,portal,rollUnique,UNIQ,RARITY,GEM_RAR,stoneTier,applyOrb,getForgeSel:()=>FORGE_SEL,setForgeSel:v=>{FORGE_SEL=v;},useMana,buyShop,shopList,renderShop,giveState,cleanReward,deliverReward,claimGiveaway,saveGiveaway,admSubmit,grantOrb,grantGem,grantItem,openAdmin,openGiveaway,kdf,renderAdmin,renderGive,renderGear,renderSkills,renderEvolve,evolveGem,combineGems,evoErr,fuseErr,gemById,dropGem,equipFromBag,unequip,discard,refreshTree,setInvTab,pause,resume,openInv,closeInv,pollPad,navMove,hurtPlayer,killEnemy,gainXp,startWave,endWave,buildWave,makeDrops,dropList,SKILLS,SUPPORTS,TREE,NODE,ASC,ANODE,ORBS,ORB_KEYS,equipFromBag,discard,unequip,canAlloc,canAllocAsc,chooseAsc,openScreen,uiKey,die,markers,applyOrb,makeGem,skillCalc,placeGem,detachGem,socketClick,gemClick,setArmed,useOrbOnItem,addStagger,dealHit,damageEnemy,tzi:()=>tzi,AFFIX,AFFIX_BY,tierRange,nameItem,affixCounts,socketsFor,compat,cycleTab,prodMore,ROLL_T,recalc,staggerEnemy});
+if(typeof window.__CH_TEST==='function')window.__CH_TEST({renderAsc,fuseErr,fuseResult,mergeGems,autoCombineGems,gemLv,GEM_MAX_LVL,BAG_MAX,sellAll,ENM,ENEMIES,buildWave,tryCast,CP,CPV,CP_MAX,compCost,compDesc,updateCompanion,shopList,buyShop,hurtPlayer,damageEnemy,compReset,killEnemy,adminSkip,dropList,overSell,pickSpawn,applyGuns,GUNS,KIT,getGunKey:()=>gunKey,R,groundY,MAPS,MAP_CACHE,setMap,mapForWave,PROPS,loadProps,decorateMap,pillars,torchLights,getMap:()=>curMap,G,P,S,enemies,projs,loot,keys,mouseBtn,PAD,startRun,update,updateCamera,updateHUD,loop,spawnEnemy,tryCast,startRoll,useFlask,rollItem,computeStats,CAP,GIVE,ADM,CLASSES,MODELS,modelsOff,loadModels,toggleView,updatePlayerModel,buildModelEnemy,FSTONE,skillCalc,makeGem,forgeItem,forgedMod,forgeFail,doForge,buyStone,renderForge,renderForgeAll,enterForgeRoom,leaveForgeRoom,updateForgePortal,portal,rollUnique,UNIQ,RARITY,GEM_RAR,stoneTier,applyOrb,getForgeSel:()=>FORGE_SEL,setForgeSel:v=>{FORGE_SEL=v;},useMana,buyShop,shopList,renderShop,giveState,cleanReward,deliverReward,claimGiveaway,saveGiveaway,admSubmit,grantOrb,grantGem,grantItem,openAdmin,openGiveaway,kdf,renderAdmin,renderGive,renderGear,renderSkills,renderEvolve,evolveGem,combineGems,evoErr,fuseErr,gemById,dropGem,equipFromBag,unequip,discard,refreshTree,setInvTab,pause,resume,openInv,closeInv,pollPad,navMove,hurtPlayer,killEnemy,gainXp,startWave,endWave,buildWave,makeDrops,dropList,SKILLS,SUPPORTS,TREE,NODE,ASC,ANODE,ORBS,ORB_KEYS,equipFromBag,discard,unequip,canAlloc,canAllocAsc,chooseAsc,openScreen,uiKey,die,markers,applyOrb,makeGem,skillCalc,placeGem,detachGem,socketClick,gemClick,setArmed,useOrbOnItem,addStagger,dealHit,damageEnemy,tzi:()=>tzi,AFFIX,AFFIX_BY,tierRange,nameItem,affixCounts,socketsFor,compat,cycleTab,prodMore,ROLL_T,recalc,staggerEnemy});
 })();
 </script>
 </body></html>
