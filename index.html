@@ -1310,7 +1310,9 @@ const ENEMIES={
   thunder:{name:'Thunder Beast',hp:160,speed:3.4,dmg:21,r:0.9,h:2.8,hgt:2.8,xp:44,kind:'charge',range:2.5,half:.9,wind:1,cd:3,chargeTrigger:13,chargeLen:12,chargeSpeed:19,dtype:'phys',stagR:0.6,stagDur:1.2,flt:0,pc:0xfff27a,model:'thunder',look:{body:0x3a60a0,dark:0x1a2c50,glow:0xfff27a,scale:1.333,w:1}},
   volcanic:{name:'Volcanic Beast',hp:180,speed:3.3,dmg:23,r:0.9,h:2.7,hgt:2.7,xp:48,kind:'charge',range:2.5,half:.9,wind:1,cd:3,chargeTrigger:13,chargeLen:12,chargeSpeed:19,dtype:'phys',stagR:0.6,stagDur:1.2,flt:0,pc:0xff7a2e,model:'volcanic',look:{body:0x7a2a1e,dark:0x2a1010,glow:0xff6a2e,scale:1.286,w:1}},
   bone:{name:'Bone Construct',hp:1800,speed:2.5,dmg:32,r:1.5,h:5.2,hgt:5.2,xp:420,kind:'boss',range:3.4,half:.9,slamTrigger:6.5,slamR:7.2,wind:1.3,cd:1.5,chargeLen:15,chargeSpeed:21,summon:'moss',tag:'The bones rise',sub:'Four moss goblins crawl out of the ground',dtype:'phys',stagR:0.25,stagDur:0.8,flt:0,pc:0x4fa0ff,model:'bone',look:{body:0xcfd8e8,dark:0x3a5aa0,glow:0x4fa0ff,scale:2.476,w:1}},
-  magma:{name:'Magma Construct',hp:2200,speed:2.4,dmg:38,r:1.7,h:5.4,hgt:5.4,xp:520,kind:'boss',range:3.6,half:.9,slamTrigger:6.8,slamR:7.6,wind:1.3,cd:1.5,chargeLen:15,chargeSpeed:21,summon:'volcanic',tag:'The magma stirs',sub:'Volcanic beasts tear free of the lava',dtype:'phys',stagR:0.25,stagDur:0.8,flt:0,pc:0xff6a2e,model:'magma',look:{body:0x5a1a14,dark:0x1a0808,glow:0xff5a1e,scale:2.571,w:1}}
+  magma:{name:'Magma Construct',hp:2200,speed:2.4,dmg:38,r:1.7,h:5.4,hgt:5.4,xp:520,kind:'boss',range:3.6,half:.9,slamTrigger:6.8,slamR:7.6,wind:1.3,cd:1.5,chargeLen:15,chargeSpeed:21,summon:'volcanic',tag:'The magma stirs',sub:'Volcanic beasts tear free of the lava',dtype:'phys',stagR:0.25,stagDur:0.8,flt:0,pc:0xff6a2e,model:'magma',look:{body:0x5a1a14,dark:0x1a0808,glow:0xff5a1e,scale:2.571,w:1}},
+  rimefang:{name:'Rimefang Stalker',tier:'rare',base:'frost',hp:430,speed:4.4,dmg:20,r:0.9,h:2.8,hgt:2.8,xp:90,kind:'rare',range:3,half:.9,wind:.7,cd:1.2,dtype:'phys',stagR:0.35,stagDur:1,flt:0,pc:0x7ae0ff,model:'frost',look:{body:0x5ab0e0,dark:0x1a3a58,glow:0x9ae0ff,scale:1.31,w:1}},
+  voidchoir:{name:'Voidchoir, the Hollow Song',tier:'unique',base:'wisp',hp:1300,speed:3.2,dmg:24,r:1,h:3.6,hgt:3.6,xp:260,kind:'unique',wind:1,cd:3.2,dtype:'elem',stagR:0.3,stagDur:0.9,flt:0.3,pc:0xd06bff,model:'wisp',look:{body:0x3a1a5a,dark:0x0a0510,glow:0xd06bff,scale:1.71,w:1}}
 };
 function buildWave(n){
   // each round brings roughly 5 to 10 more enemies than the last
@@ -1332,6 +1334,8 @@ function buildWave(n){
     }
     list.push(wpick(opts));
   }
+  if(!boss&&n>=4&&Math.random()<.45)list.splice(irand(0,list.length),0,'rimefang');
+  if(!boss&&n>=8&&Math.random()<.18)list.splice(irand(0,list.length),0,'voidchoir');
   return list;
 }
 // bigger waves would flood loot and xp, so per-kill rewards ease off with wave size (a wave pays about 1.5x what the old, smaller waves did)
@@ -2341,8 +2345,10 @@ function killEnemy(e){
   if(P.stats.lifeOnKill)P.life=Math.min(P.stats.maxLife,P.life+P.stats.lifeOnKill);
   cuGain(k==='boss'?50:(k==='slam'||k==='charge')?5:1);
   P.flaskKills++;if(P.flaskKills>=4){P.flaskKills=0;if(P.flask<P.flaskMax)P.flask++;}
-  const src=k==='boss'?'boss':(k==='slam'||k==='charge')?'elite':'norm';
-  if(k==='boss'){spawnLoot({kind:'chest',list:makeDrops('boss',G.wave.n)},x,z);toast(e.def.name+' dropped a treasure chest! Walk over it.','#ffc84a');}else dropList(makeDrops(src,G.wave.n),x,z);
+  const src=k==='boss'||k==='unique'?'boss':(k==='slam'||k==='charge'||k==='rare')?'elite':'norm';
+  if(e.gold)dropList([{kind:'coin',n:Math.round((30+12*G.wave.n)*rand(.85,1.25))}],x,z);
+  if(k==='rare'){dropList(makeDrops('elite',G.wave.n),x,z);toast('The '+e.def.name+' falls and drops extra spoils','#7ae0ff');}
+  if(k==='boss'||k==='unique'){spawnLoot({kind:'chest',list:makeDrops('boss',G.wave.n)},x,z);toast(e.def.name+' dropped a treasure chest! Walk over it.','#ffc84a');}else dropList(makeDrops(src,G.wave.n),x,z);
   if(k==='boss')onBossKilled();
 }
 function onBossKilled(){
@@ -2781,7 +2787,7 @@ function playClip(o,want,speed,fade){
   o.cur=want;
 }
 function buildModelEnemy(type,look){
-  const D=ENEMIES[type],M=ENM[type];if(!D||!M||!S.models)return null;
+  const D=ENEMIES[type],M=ENM[D&&D.base||type];if(!D||!M||!S.models)return null;
   const mats=[],root=new THREE.Group(),body=new THREE.Group(),inner=new THREE.Group();
   const mt=new THREE.MeshLambertMaterial({map:M.tex,side:THREE.DoubleSide,skinning:!!M.sk});mt.userData.e=0;mats.push(mt);
   let mesh,bones=null;
@@ -2842,7 +2848,7 @@ function animateModelEnemy(e,dt){
   if(e.hp<=0){want='die';const a=p.acts.die;sp=a?a.getClip().duration/.5:1;}
   else if(e.atk){want='attack-melee-right';const a=p.acts[want];sp=a?a.getClip().duration/Math.max(.3,e.atk.w):1;}
   else if(e.charge)want='sprint';
-  else if(e.moving&&e.stunT<=0){want='walk';sp=clamp(e.def.speed*(e.sm||1)/2.6,.6,1.9);}
+  else if(e.moving&&e.stunT<=0){want='walk';sp=clamp(e.def.speed*((e.def.kind==='melee'||e.def.kind==='charge')?MELEE_RUN:1)*(e.sm||1)/2.6,.6,2.4);}
   playClip(p,want,sp);p.mixer.update(dt);
 }
 let PM=null;
@@ -2890,7 +2896,7 @@ function toggleView(){
 }
 function spawnEnemy(type,x,z){
   const def=ENEMIES[type],look=(()=>{try{return buildModelEnemy(type,def.look);}catch(err){modelsOff(err);return null;}})()||buildHumanoid(def.look);
-  const n=Math.max(1,G.wave.n),hpM=1.1*(1+.14*(n-1)),dmM=1+.08*(n-1);
+  const n=Math.max(1,G.wave.n),hpM=1.265*(1+.14*(n-1)),dmM=1+.08*(n-1);
   if(x===undefined){
     const sp=pickSpawn();x=sp.x;z=sp.z;
   }
@@ -2900,6 +2906,8 @@ function spawnEnemy(type,x,z){
     atk:null,charge:null,cdT:rand(.7,1.5),strafe:Math.random()<.5?1:-1,strafeT:rand(1,2),anim:Math.random()*6,face:0,moving:false,tele:null,
     sm:Math.min(1.9,1.05+.035*(n-1)),slamT:2,novaT:3,chargeT:6,summoned:false,s:def.look.scale,stag:0,stagMax:hp*def.stagR,stagImm:0,stagDecay:0,stunT:0,recov:false,burn:null,lean:0};
   enemies.push(e);
+  {const w=G.wave,gi=(w.spawned|0);w.spawned=gi+1;if(w.goldAt&&w.goldAt.has(gi)){e.gold=true;const gl=makeGlow(0xffd24a,2.2,.7);gl.position.y=def.h*.5;look.root.add(gl);}}
+  if(def.tier){const c=def.pc||0xffffff,gl=makeGlow(c,def.tier==='unique'?7:5,.55);gl.position.y=def.h*.5;look.root.add(gl);try{toast((def.tier==='unique'?'A unique monster stirs: ':'A rare monster appears: ')+def.name,def.tier==='unique'?'#d06bff':'#7ae0ff');}catch(e2){}}
   burst(x,.3,z,0xff7a2e,16,3,.6);
   return e;
 }
@@ -2922,23 +2930,30 @@ function setTele(tg,k){
 }
 function disposeTele(tg){scene.remove(tg.g);tg.geo.dispose();tg.out.material.dispose();tg.fill.material.dispose();}
 function removeTele(e){if(e.tele){disposeTele(e.tele);e.tele=null;}}
+// Enemies swing a bit faster, melee types run about twice as fast as ranged ones, and melee reach grows every wave.
+const ATK_FAST=.88,MELEE_RUN=1.8;
+const rngMul=()=>1+Math.min(1.5,.02*(((typeof G!=='undefined'&&G.wave&&G.wave.n)||1)-1));
+const slamMul=d=>d.kind==='slam'?rngMul():1;
 function startAttack(e,kind,wind){
+  wind*=ATK_FAST;
   const d=e.def;e.atk={kind,t:wind,w:wind,lock:false};e.moving=false;
-  if(kind==='melee')e.tele=makeTeleGroup('cone',{r:d.range+.7,half:d.half},0xff4020);
-  else if(kind==='slam')e.tele=makeTeleGroup('circle',{r:d.slamR},0xff4020);
+  if(kind==='melee')e.tele=makeTeleGroup('cone',{r:d.range*(d.kind==='boss'?1:rngMul())+.7,half:d.half},0xff4020);
+  else if(kind==='slam')e.tele=makeTeleGroup('circle',{r:d.slamR*slamMul(d)},0xff4020);
   else if(kind==='charge')e.tele=makeTeleGroup('line',{w:2.2,len:d.chargeLen},0xff4020);
   else if(kind==='nova')e.tele=makeTeleGroup('circle',{r:3},0xff4fa0);
+  else if(kind==='frostburst')e.tele=makeTeleGroup('circle',{r:6},0x7ae0ff);
+  else if(kind==='spiral')e.tele=makeTeleGroup('circle',{r:3.2},0xd06bff);
 }
 function resolveAttack(e){
   const a=e.atk,def=e.def,m=e.m.position,dx=P.pos.x-m.x,dz=P.pos.z-m.z,d=Math.hypot(dx,dz);
   const fx=Math.sin(e.face),fz=Math.cos(e.face);
   if(a.kind==='melee'){
     const cs=d>.01?(dx*fx+dz*fz)/d:1;
-    if(d<=def.range+1.05&&(cs>Math.cos(def.half)||d<1))hurtPlayer(e.dmg,def.dtype,m,6);
+    if(d<=def.range*(def.kind==='boss'?1:rngMul())+1.05&&(cs>Math.cos(def.half)||d<1))hurtPlayer(e.dmg,def.dtype,m,6);
     burst(m.x+fx*1.4,1.1,m.z+fz*1.4,0xffb070,14,3,.3);
     m.x+=fx*.8;m.z+=fz*.8;sfx('melee');removeTele(e);
   }else if(a.kind==='slam'){
-    if(d<=def.slamR+.3)hurtPlayer(e.dmg*1.15,def.dtype,m,8);
+    if(d<=def.slamR*slamMul(def)+.3)hurtPlayer(e.dmg*1.15,def.dtype,m,8);
     addRing(m.x,m.z,def.slamR,0xff6a30,.45);burst(m.x,.3,m.z,0xff8a40,30,def.slamR,.6);
     if(d<def.slamR+10)P.shake=Math.min(1,P.shake+.5);sfx('slam');removeTele(e);
   }else if(a.kind==='shoot'){
@@ -2948,10 +2963,20 @@ function resolveAttack(e){
     const n=e.hp<e.maxHp*.5?18:12,off=Math.random()*6.283;
     for(let i=0;i<n;i++){const an=off+i/n*6.283;_o.set(m.x,1.3,m.z);_d.set(Math.cos(an),0,Math.sin(an));spawnProj(_o,_d,11,{color:0xff4fa0,size:1.05,life:3.2,r:.38,dmg:e.dmg*.45,hostile:true,dtype:'elem'});}
     sfx('slam');removeTele(e);
+  }else if(a.kind==='frostburst'){
+    if(d<=6.3)hurtPlayer(e.dmg*1.1,'elem',m,8);
+    for(let i=0;i<10;i++){const an=i/10*6.283;_o.set(m.x,1.2,m.z);_d.set(Math.cos(an),0,Math.sin(an));spawnProj(_o,_d,13,{color:0x7ae0ff,size:.8,life:2.6,r:.32,dmg:e.dmg*.5,hostile:true,dtype:'elem'});}
+    addRing(m.x,m.z,6,0x7ae0ff,.45);burst(m.x,.3,m.z,0x9ae0ff,30,6,.6);sfx('slam');removeTele(e);
+  }else if(a.kind==='fan'){
+    _o.set(m.x,1.6,m.z);_t.set(P.pos.x,1,P.pos.z);const base=Math.atan2(_t.x-_o.x,_t.z-_o.z);
+    for(let i=-2;i<=2;i++){const an=base+i*.3;_d.set(Math.sin(an),0,Math.cos(an));spawnProj(_o,_d,14,{color:0xd06bff,size:.95,life:3.2,r:.34,dmg:e.dmg*.7,hostile:true,dtype:'elem'});}
+    sfx('shoot');
+  }else if(a.kind==='spiral'){
+    e.spiral={k:0,t:0,off:Math.random()*6.283};sfx('slam');removeTele(e);
   }else if(a.kind==='charge'){
     removeTele(e);e.atk=null;e.charge={dir:[fx,fz],t:def.chargeLen/def.chargeSpeed,hit:false,crash:false};sfx('dash');return;
   }
-  e.atk=null;e.cdT=def.cd*rand(.9,1.2);
+  e.atk=null;e.cdT=def.cd*ATK_FAST*rand(.9,1.2);
 }
 function updateEnemy(e,dt){
   const m=e.m.position,def=e.def;
@@ -2977,7 +3002,8 @@ function updateEnemy(e,dt){
   }
   const p=e.parts;
   const dx=P.pos.x-m.x,dz=P.pos.z-m.z,dist=Math.max(.001,Math.hypot(dx,dz)),nx=dx/dist,nz=dz/dist;
-  const spd=def.speed*(e.sm||1)*(e.chill>0?.5:1);
+  const spd=def.speed*((def.kind==='melee'||def.kind==='charge'||def.kind==='rare')?MELEE_RUN:1)*(e.sm||1)*(e.chill>0?.5:1),rm=rngMul();
+  if(e.spiral&&e.hp>0){const sp=e.spiral;sp.t-=dt;if(sp.t<=0){sp.t=.16;for(let q=0;q<4;q++){const an=sp.off+sp.k*.42+q*1.5708;_o.set(m.x,1.5,m.z);_d.set(Math.cos(an),0,Math.sin(an));spawnProj(_o,_d,9.5,{color:0xd06bff,size:.9,life:3.6,r:.34,dmg:e.dmg*.4,hostile:true,dtype:'elem'});}sp.k++;if(sp.k>=22)e.spiral=null;}}
   // staggered or recovering: helpless
   if(e.stunT>0){
     e.stunT-=dt;
@@ -2999,7 +3025,7 @@ function updateEnemy(e,dt){
     if(Math.hypot(m.x,m.z)>R-def.r-.6)ch.crash=true;
     for(const pl of pillarList){if(Math.hypot(m.x-pl.x,m.z-pl.z)<pl.r+def.r+.25){ch.crash=true;break;}}
     if(ch.crash||ch.t<=0){
-      e.charge=null;e.stunT=ch.crash?1.8:1.0;e.recov=true;e.cdT=def.cd;
+      e.charge=null;e.stunT=ch.crash?1.8:1.0;e.recov=true;e.cdT=def.cd*ATK_FAST;
       if(ch.crash){P.shake=Math.min(1,P.shake+.3);burst(m.x,1,m.z,0xcfc6b8,24,4,.5);sfx('slam');popup(m.x,def.h+.9,m.z,'CRASHED','stag');}
     }
     leanT=.6;
@@ -3011,11 +3037,24 @@ function updateEnemy(e,dt){
   }else if(!P.dead){
     const k=def.kind;
     if(k==='melee'){
-      if(dist>def.range*.85){mx=nx*spd;mz=nz*spd;}
-      if(dist<=def.range&&e.cdT<=0)startAttack(e,'melee',def.wind);
+      if(dist>def.range*rm*.85){mx=nx*spd;mz=nz*spd;}
+      if(dist<=def.range*rm&&e.cdT<=0)startAttack(e,'melee',def.wind);
     }else if(k==='slam'){
-      if(dist>def.slamTrigger*.8){mx=nx*spd;mz=nz*spd;}
-      if(dist<=def.slamTrigger&&e.cdT<=0)startAttack(e,'slam',def.wind);
+      if(dist>def.slamTrigger*rm*.8){mx=nx*spd;mz=nz*spd;}
+      if(dist<=def.slamTrigger*rm&&e.cdT<=0)startAttack(e,'slam',def.wind);
+    }else if(k==='rare'){
+      e.novaT-=dt;
+      if(dist>def.range*rm*.85){mx=nx*spd;mz=nz*spd;}
+      if(e.cdT<=0){
+        if(e.novaT<=0&&dist<11){startAttack(e,'frostburst',.9);e.novaT=5.5;}
+        else if(dist<=def.range*rm)startAttack(e,'melee',def.wind);
+      }
+    }else if(k==='unique'){
+      let tx=0,tz=0,f=1;
+      if(dist>15){tx=nx;tz=nz;}else if(dist<9){tx=-nx;tz=-nz;}
+      else{e.strafeT-=dt;if(e.strafeT<=0){e.strafe*=-1;e.strafeT=rand(1.5,3);}tx=-nz*e.strafe;tz=nx*e.strafe;f=.5;}
+      mx=tx*spd*f;mz=tz*spd*f;
+      if(e.cdT<=0&&dist<30&&!e.spiral){e.cyc=(e.cyc|0)+1;if(e.cyc%3===0)startAttack(e,'spiral',def.wind);else startAttack(e,'fan',def.wind*.8);}
     }else if(k==='ranged'){
       let tx=0,tz=0,f=1;
       if(dist>14){tx=nx;tz=nz;}else if(dist<8){tx=-nx;tz=-nz;}
@@ -3025,7 +3064,7 @@ function updateEnemy(e,dt){
     }else if(k==='charge'){
       if(dist>3.2){mx=nx*spd;mz=nz*spd;}
       if(e.cdT<=0){
-        if(dist<=def.range)startAttack(e,'melee',def.wind*.8);
+        if(dist<=def.range*rm)startAttack(e,'melee',def.wind*.8);
         else if(dist>=5&&dist<=def.chargeTrigger)startAttack(e,'charge',def.wind);
       }
     }else if(k==='boss'){
@@ -3178,7 +3217,7 @@ function updateLoot(dt){
 
 /* ---------- Waves ---------- */
 function startWave(n){
-  const w=G.wave;w.n=n;w.phase='active';w.queue=buildWave(n);w.size=w.queue.length;w.spawnT=.6;
+  const w=G.wave;w.n=n;w.phase='active';w.queue=buildWave(n);w.size=w.queue.length;w.spawnT=.6;w.spawned=0;w.goldAt=new Set();while(w.goldAt.size<Math.min(3,w.size))w.goldAt.add(irand(0,w.size-1));
   try{const mi=mapForWave(n);if(mi!==curMap){setMap(mi);{const q=safeSpot(P.pos.x,P.pos.z);P.pos.x=q[0];P.pos.z=q[1];}toast('Entering the '+MAPS[mi].name,'#ffd27a');sfx('creak');}}catch(e){try{modelFail('map: '+(e&&e.message||e));}catch(x){}}
   if(n%5===0)banner('Wave '+n,ENEMIES[n%10===5?'bone':'magma'].name+' stirs');else banner('Wave '+n,w.queue.length+' of the risen approach');
   sfx('wave');
@@ -3781,6 +3820,7 @@ function renderRates(){
   {const gs=SLOTS.filter(x=>x!=='weapon');
   h+='<h3>Gear slots</h3><p class="small">Each non-weapon drop picks one of '+gs.length+' slots equally ('+pc(1/gs.length)+' each): '+gs.map(x=>SLOT_NAMES[x]).join(', ')+'. Gear can roll up to 6 modifiers (Legendary), and slots favour the stats that suit them.</p>';
   h+='<h3>Unique gear</h3>'+tbl(['Slot','Uniques'],gs.map(x=>[SLOT_NAMES[x],UNIQ.filter(u=>u.slot===x).map(u=>u.name).join(', ')||'-']));}
+  h+='<h3>Special monsters and gold</h3><p class="small">From wave 4 a <b style="color:#7ae0ff">Rare</b> monster (Rimefang Stalker, 45% of waves) can join a wave: it sprints, hits in melee and releases a frost burst. Its drops are doubled. From wave 8 a <b style="color:#d06bff">Unique</b> monster (Voidchoir, the Hollow Song, 18% of non-boss waves) can appear: it fires fans and spirals of void orbs and drops a boss chest. Gold only drops from 3 random enemies each wave (marked by a gold glow), and the amount grows with the wave.</p>';
   h+='<h3>Class uniques</h3><p class="small">Each class has 4 of its own uniques (any slot, weapons included) with 10 exclusive modifiers that no other gear can roll. They only drop for your class, and levels grow without limit by killing while equipped. Chance per drop roll: normal enemy '+(CU_CHANCE.norm*100).toFixed(4)+'%, elite '+(CU_CHANCE.elite*100).toFixed(4)+'%, wave bonus '+(CU_CHANCE.wave*100).toFixed(4)+'%, boss '+(CU_CHANCE.boss*100).toFixed(3)+'%.</p>';
   h+=tbl(['Class','Class uniques'],CLASS_KEYS.map(c=>[CLASSES[c].name,CUNIQ.filter(u=>u.cls===c).map(u=>u.name+' ('+SLOT_NAMES[u.slot]+')').join(', ')]));
   h+='<h3>Forge stone tier</h3><p class="small">When a forge stone drops. Boss stones are pushed up one or two tiers.</p>';
@@ -5411,7 +5451,7 @@ recalc();
 applySettings();
 openScreen('title');
 requestAnimationFrame(loop);
-if(typeof window.__CH_TEST==='function')window.__CH_TEST({LEVEL_CAP,itemInfoHTML,CU_CHANCE,CUNIQ,rollClassUnique,cuGain,modText,renderAsc,fuseErr,fuseResult,mergeGems,autoCombineGems,gemLv,GEM_MAX_LVL,BAG_MAX,sellAll,ENM,ENEMIES,buildWave,tryCast,CP,CPV,CP_MAX,compCost,compDesc,updateCompanion,shopList,buyShop,hurtPlayer,damageEnemy,compReset,killEnemy,adminSkip,dropList,overSell,pickSpawn,applyGuns,GUNS,KIT,getGunKey:()=>gunKey,R,groundY,MAPS,MAP_CACHE,setMap,mapForWave,PROPS,loadProps,decorateMap,pillars,torchLights,getMap:()=>curMap,G,P,S,enemies,projs,loot,keys,mouseBtn,PAD,startRun,update,updateCamera,updateHUD,loop,spawnEnemy,tryCast,startRoll,useFlask,rollItem,computeStats,CAP,ADM,CLASSES,MODELS,modelsOff,loadModels,toggleView,updatePlayerModel,buildModelEnemy,FSTONE,skillCalc,makeGem,forgeItem,forgedMod,forgeFail,doForge,buyStone,renderForge,renderForgeAll,enterForgeRoom,leaveForgeRoom,updateForgePortal,portal,rollUnique,UNIQ,RARITY,GEM_RAR,stoneTier,applyOrb,getForgeSel:()=>FORGE_SEL,setForgeSel:v=>{FORGE_SEL=v;},useMana,buyShop,shopList,renderShop,admSubmit,grantOrb,grantGem,grantItem,openAdmin,kdf,renderAdmin,renderGear,renderSkills,renderEvolve,evolveGem,combineGems,evoErr,fuseErr,gemById,dropGem,equipFromBag,unequip,discard,refreshTree,setInvTab,pause,resume,openInv,closeInv,pollPad,navMove,hurtPlayer,killEnemy,gainXp,startWave,endWave,buildWave,makeDrops,dropList,SKILLS,SUPPORTS,TREE,NODE,ASC,ANODE,ORBS,ORB_KEYS,equipFromBag,discard,unequip,canAlloc,canAllocAsc,chooseAsc,openScreen,uiKey,die,markers,applyOrb,makeGem,skillCalc,placeGem,detachGem,socketClick,gemClick,setArmed,useOrbOnItem,addStagger,dealHit,damageEnemy,tzi:()=>tzi,AFFIX,AFFIX_BY,tierRange,nameItem,affixCounts,socketsFor,compat,cycleTab,prodMore,ROLL_T,recalc,staggerEnemy});
+if(typeof window.__CH_TEST==='function')window.__CH_TEST({rngMul,ATK_FAST,MELEE_RUN,LEVEL_CAP,itemInfoHTML,CU_CHANCE,CUNIQ,rollClassUnique,cuGain,modText,renderAsc,fuseErr,fuseResult,mergeGems,autoCombineGems,gemLv,GEM_MAX_LVL,BAG_MAX,sellAll,ENM,ENEMIES,buildWave,tryCast,CP,CPV,CP_MAX,compCost,compDesc,updateCompanion,shopList,buyShop,hurtPlayer,damageEnemy,compReset,killEnemy,adminSkip,dropList,overSell,pickSpawn,applyGuns,GUNS,KIT,getGunKey:()=>gunKey,R,groundY,MAPS,MAP_CACHE,setMap,mapForWave,PROPS,loadProps,decorateMap,pillars,torchLights,getMap:()=>curMap,G,P,S,enemies,projs,loot,keys,mouseBtn,PAD,startRun,update,updateCamera,updateHUD,loop,spawnEnemy,tryCast,startRoll,useFlask,rollItem,computeStats,CAP,ADM,CLASSES,MODELS,modelsOff,loadModels,toggleView,updatePlayerModel,buildModelEnemy,FSTONE,skillCalc,makeGem,forgeItem,forgedMod,forgeFail,doForge,buyStone,renderForge,renderForgeAll,enterForgeRoom,leaveForgeRoom,updateForgePortal,portal,rollUnique,UNIQ,RARITY,GEM_RAR,stoneTier,applyOrb,getForgeSel:()=>FORGE_SEL,setForgeSel:v=>{FORGE_SEL=v;},useMana,buyShop,shopList,renderShop,admSubmit,grantOrb,grantGem,grantItem,openAdmin,kdf,renderAdmin,renderGear,renderSkills,renderEvolve,evolveGem,combineGems,evoErr,fuseErr,gemById,dropGem,equipFromBag,unequip,discard,refreshTree,setInvTab,pause,resume,openInv,closeInv,pollPad,navMove,hurtPlayer,killEnemy,gainXp,startWave,endWave,buildWave,makeDrops,dropList,SKILLS,SUPPORTS,TREE,NODE,ASC,ANODE,ORBS,ORB_KEYS,equipFromBag,discard,unequip,canAlloc,canAllocAsc,chooseAsc,openScreen,uiKey,die,markers,applyOrb,makeGem,skillCalc,placeGem,detachGem,socketClick,gemClick,setArmed,useOrbOnItem,addStagger,dealHit,damageEnemy,tzi:()=>tzi,AFFIX,AFFIX_BY,tierRange,nameItem,affixCounts,socketsFor,compat,cycleTab,prodMore,ROLL_T,recalc,staggerEnemy});
 })();
 </script>
 <script type="module">
