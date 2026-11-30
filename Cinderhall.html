@@ -244,6 +244,11 @@ h3.cat span{color:var(--ember-hot);margin-left:6px}
 .stonerow .dot{flex:none;width:14px;height:14px;border-radius:50%;background:var(--c);box-shadow:0 0 8px var(--c)}
 .stonerow .et{flex:1;min-width:0;display:flex;flex-direction:column;font-size:13px}.stonerow .et b{color:var(--c)}.stonerow .et span{color:var(--ink-dim)}
 .stonerow .btn.sm{padding:4px 10px}
+.slotbox{margin:8px 0 12px;padding:10px 12px;border:1px solid #6b4a14;border-radius:10px;background:linear-gradient(180deg,#1c1408,#120e16)}
+.slhead{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px}.slhead h3{margin:0;color:#ffd24a}
+.reels{display:flex;gap:8px;justify-content:center;margin:8px 0}.reel{width:54px;height:54px;border:2px solid #8a6420;border-radius:8px;background:#0b0810;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:30px;color:#ffd24a}
+.reel.spin i{animation:reelspin .12s linear infinite}@keyframes reelspin{0%{transform:translateY(-70%);opacity:.3}50%{opacity:1}100%{transform:translateY(70%);opacity:.3}}
+.slres{text-align:center;min-height:24px;font-size:15px;font-weight:700;margin:4px 0 8px}.slres.jack{text-shadow:0 0 10px currentColor}
 .fres{min-height:20px;font-size:13px;margin:6px 0}.fres.bad{color:#ff6f61}.fres.good{color:#7fe0a0}
 .shop{display:block}
 .shophead{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:6px}.shophead h3{margin:0}
@@ -1337,9 +1342,9 @@ function waveK(n,size){if(!size)return 1;return Math.min(1,1.3*((7+3.4*n)/1.55)/
 // Drop tables. makeDrops rolls from exactly these, and the Drop rates screen prints exactly these.
 function rarityTable(src,n){
   const b=1+n*.04;
-  if(src==='boss')return [['rare',40],['epic',22],['legendary',8],['relic',16],['mythic',3],['unique',11]];
-  if(src==='elite')return [['magic',28],['rare',52*b],['epic',9*b],['legendary',2*b],['relic',7*b],['mythic',.5*b],['unique',1.3*b]];
-  return [['common',58],['magic',31],['rare',7.5*b],['epic',1.2*b],['legendary',.25*b],['relic',.5*b],['mythic',.06*b],['unique',.18*b]];
+  if(src==='boss')return [['rare',34],['epic',25],['legendary',10],['relic',17],['mythic',3.6],['unique',12.5]];
+  if(src==='elite')return [['magic',22],['rare',54*b],['epic',11.5*b],['legendary',2.6*b],['relic',8.5*b],['mythic',.65*b],['unique',1.65*b]];
+  return [['common',50],['magic',33],['rare',9.5*b],['epic',1.6*b],['legendary',.34*b],['relic',.65*b],['mythic',.08*b],['unique',.23*b]];
 }
 function dropRarity(src,n){return wpick(rarityTable(src,n));}
 const ORB_TIER={spark:0,augment:0,regal:1,chaos:1,gemcut:3,annul:2,exalt:2,gemprism:2,divlens:3,divine:3,ascend:3};
@@ -1363,7 +1368,7 @@ function stoneTier(n,boost){
   return Math.min(4,t+(boost||0));
 }
 // per-kill drop chances, shared by the roller and the Drop rates screen
-const DR={item:.08,orb:.075,gem:.018,potN:.12,stoneN:.035,eOrb:.75,eOrb2:.3,eGem:.2,potE:.45,stoneE:.25,bOrbs:3,bGem2:.6,bGem3:.3,wOrb2:.4,wGem:.15,potW:.5,stoneW:.3};
+const DR={item:.055,orb:.075,gem:.018,potN:.12,stoneN:.035,eOrb:.75,eOrb2:.3,eGem:.2,potE:.45,stoneE:.25,bOrbs:3,bGem2:.6,bGem3:.3,wOrb2:.4,wGem:.15,potW:.5,stoneW:.3};
 function waveSize(n){let N=Math.min(220,Math.round(10+7.5*(n-1)));if(n%5===0)N=Math.round(N*.7)+1;return N;}
 function makeDrops(src,n){
   const out=[],ilvl=Math.max(1,n)+(src==='boss'?3:0);
@@ -1378,9 +1383,9 @@ function makeDrops(src,n){
   else if(src==='boss'){for(let i=0;i<5;i++)coin(rand(30,45));pot(1);pot(1);stone(1,1);stone(.7,1);stone(.3,2);}
   else{coin(rand(18,26));pot(DR.potW);stone(DR.stoneW);}
   if(src==='norm'){const dk=waveK(n,(typeof G!=='undefined'&&G.wave)?G.wave.size:0),r=Math.random()/dk;if(r<DR.item)item('norm');else if(r<DR.item+DR.orb)orb();else if(r<DR.item+DR.orb+DR.gem)gem();}
-  else if(src==='elite'){item('elite');if(Math.random()<DR.eOrb)orb();if(Math.random()<DR.eOrb2)orb();if(Math.random()<DR.eGem)gem();}
-  else if(src==='boss'){for(let i=0;i<3;i++)item('boss');for(let i=0;i<DR.bOrbs;i++)orb();gem();if(Math.random()<DR.bGem2)gem();if(Math.random()<DR.bGem3)gem();}
-  else{item('elite');orb();if(Math.random()<DR.wOrb2)orb();if(Math.random()<DR.wGem)gem();}
+  else if(src==='elite'){if(Math.random()<.75)item('elite');if(Math.random()<DR.eOrb)orb();if(Math.random()<DR.eOrb2)orb();if(Math.random()<DR.eGem)gem();}
+  else if(src==='boss'){for(let i=0;i<2;i++)item('boss');for(let i=0;i<DR.bOrbs;i++)orb();gem();if(Math.random()<DR.bGem2)gem();if(Math.random()<DR.bGem3)gem();}
+  else{if(Math.random()<.8)item('elite');orb();if(Math.random()<DR.wOrb2)orb();if(Math.random()<DR.wGem)gem();}
   if(Math.random()<(CU_CHANCE[src]||CU_CHANCE.wave)){out.push({kind:'item',it:rollClassUnique(ilvl)});if(typeof toast==='function')toast('A CLASS UNIQUE has dropped!','#ff4040');}
   return out;
 }
@@ -1392,8 +1397,8 @@ var MODELS_AUTO=false;
 const DEFAULTS={tp:false,models:true,mapPick:'auto',mouseSens:1,padSens:1,deadzone:.18,fov:90,volume:.35,musicVol:1,look:'auto',lookTurn:false,invertY:false,aimAssist:true,rumble:true,shake:true};
 const S=Object.assign({},DEFAULTS);
 const G={state:'title',ui:'title',input:'kbm',t:0,kills:0,best:0,wave:{n:0,phase:'intermission',timer:3,queue:[],spawnT:0},invTab:'gear',cls:'pyro',locked:false,hasLocked:false,lockFailed:false,pauseAt:0,settingsReturn:'title',controlsReturn:'title',tgt:null,tgtT:0,deadT:0,asc:null,ascPts:0,ascReady:false,hitstop:0,bossKills:0};
-try{const o=JSON.parse(localStorage.getItem(STORE_KEY)||'{}');if(o.settings){Object.assign(S,o.settings);if(!o.settings.audioV3){S.volume=Math.min(S.volume,.35);S.audioV3=1;}if(!o.settings.modelsFix2){S.models=true;S.tp=true;S.modelsFix2=1;}}if(o.best)G.best=o.best|0;}catch(e){}
-function saveStore(){try{localStorage.setItem(STORE_KEY,JSON.stringify({best:G.best,settings:(typeof MODELS_AUTO!=='undefined'&&MODELS_AUTO)?Object.assign({},S,{models:true,tp:true}):S}));}catch(e){}}
+try{const o=JSON.parse(localStorage.getItem(STORE_KEY)||'{}');if(o.settings){Object.assign(S,o.settings);if(!o.settings.audioV3){S.volume=Math.min(S.volume,.35);S.audioV3=1;}if(!o.settings.modelsFix2){S.models=true;S.tp=true;S.modelsFix2=1;}}if(o.best)G.best=o.best|0;if(o.slotRolls)G.slotRolls=o.slotRolls|0;}catch(e){}
+function saveStore(){try{localStorage.setItem(STORE_KEY,JSON.stringify({best:G.best,slotRolls:G.slotRolls|0,settings:(typeof MODELS_AUTO!=='undefined'&&MODELS_AUTO)?Object.assign({},S,{models:true,tp:true}):S}));}catch(e){}}
 
 /* ---------- Three.js setup ---------- */
 let renderer;
@@ -2895,7 +2900,8 @@ function spawnEnemy(type,x,z){
     const sp=pickSpawn();x=sp.x;z=sp.z;
   }
   look.root.position.set(x,groundY(x,z)-2.6,z);try{collide(look.root.position,def.r);}catch(er){}scene.add(look.root);
-  const hp=Math.round(def.hp*hpM);
+  const lateT=Math.max(0,(n-15)/20),heavy=(def.kind==='boss'||def.kind==='unique'||def.tier==='unique');
+  const hp=Math.round(def.hp*hpM*Math.min(31,1+(heavy?6:12)*lateT));
   const e={def,m:look.root,body:look.body,parts:look,mats:look.mats,hp,maxHp:hp,dmg:def.dmg*dmM,rise:.9,flash:0,chill:0,dying:0,
     atk:null,charge:null,cdT:rand(.7,1.5),strafe:Math.random()<.5?1:-1,strafeT:rand(1,2),anim:Math.random()*6,face:0,moving:false,tele:null,
     sm:Math.min(1.9,1.05+.035*(n-1)),slamT:2,novaT:3,chargeT:6,summoned:false,s:def.look.scale,stag:0,stagMax:hp*def.stagR,stagImm:0,stagDecay:0,stunT:0,recov:false,burn:null,lean:0};
@@ -3849,7 +3855,7 @@ function clearWorld(){
 function toTitle(){clearWorld();clearInputs();G.state='title';$('#hud').hidden=true;P.dead=false;P.armed=null;openScreen('title');}
 function startRun(){
   clearWorld();setMap(mapForWave(1));P.pos.y=0;
-  P.level=1;P.xp=0;P.points=3;P.alloc=new Set(['core']);P.ascAlloc=new Set();P.equip={};P.bag.length=80;P.bag.fill(null);P.coins=0;P.bagBuys=0;P.gemBuys={};SELL_CONF=null;P.armed=null;compReset();
+  P.level=1;P.xp=0;P.points=3;P.alloc=new Set(['core']);P.ascAlloc=new Set();P.equip={};P.bag.length=80;P.bag.fill(null);P.coins=0;P.bagBuys=0;P.gemBuys={};P.slotUsed=0;SELL_CONF=null;P.armed=null;compReset();
   FUSE=[0,0];P.gems=[];P.cur={spark:4,augment:3,regal:1,chaos:2,gemcut:1};P.fs=[2,0,0,0,0];
   P.slots.forEach(sl=>{sl.gem=null;sl.sup=[null,null,null,null,null];});
   const mk=(kind,key)=>{const g=makeGem(kind,key,1);P.gems.push(g);return g;};
@@ -4557,6 +4563,57 @@ function renderShop(){
 }
 /* ----- forge ----- */
 const FS_PRICE=[60,150,380,900,2200];
+
+/* ---------- Slot machine (Forging Room, every 10 cleared waves) ---------- */
+const SLOT_BASE=5000,SLOT_STEP=1000,SLOT_PER=10,SLOT_CU_AFTER=1000,SLOT_CU_P=.004;
+let SLOT={spin:false,res:null,msg:null};
+const slotCleared=()=>Math.floor(Math.max(0,G.wave.n)/10);
+const slotLeft=()=>Math.max(0,slotCleared()*SLOT_PER-(P.slotUsed|0));
+const slotCost=()=>SLOT_BASE+SLOT_STEP*((P.slotUsed|0)%SLOT_PER);
+function slotRoll(){
+  const n=Math.max(1,G.wave.n),ilvl=n+3;
+  const bagFree=P.bag.indexOf(null)>=0,gemFree=P.gems.length<GEM_POUCH;
+  const orbRes=()=>{const key=wpick(orbWeights(n,'boss'));return {kind:'orb',key,t:ORBS[key].name,c:ORBS[key].color,jack:ORB_TIER[key]===3};};
+  const stoneRes=t=>({kind:'fstone',tier:t,t:FSTONE[t].name,c:FSTONE[t].color,jack:t>=4});
+  const itemRes=(r)=>{if(!bagFree)return orbRes();const wp=Math.random()<WEAPON_SHARE,slot=wp?'weapon':pick(SLOTS.filter(x=>x!=='weapon'));const it=rollItem(ilvl,r||wpick(itemTable('boss',n,wp)),slot,BOSS_FLOOR);return {kind:'item',it,t:it.name,c:0xffffff,rar:it.rarity,jack:it.rarity==='mythic'||it.rarity==='unique'};};
+  if((G.slotRolls|0)>=SLOT_CU_AFTER&&Math.random()<SLOT_CU_P&&bagFree){const it=rollClassUnique(ilvl);return {kind:'item',it,t:it.name,c:0xff3030,rar:'classunique',jack:true,cu:true};}
+  const r=Math.random()*100;
+  if(r<28)return stoneRes(wpick([[0,26],[1,26],[2,22],[3,15],[4,11]]));
+  if(r<58)return orbRes();
+  if(r<68){if(!gemFree)return orbRes();const gem=randomGem(ilvl);return {kind:'gem',gem,t:gemName(gem),c:0xb48aff,jack:false};}
+  if(r<92)return itemRes();
+  const j=Math.random();
+  if(j<.45){const top=ORB_KEYS.filter(k=>ORB_TIER[k]===3),key=pick(top);return {kind:'orb',key,t:ORBS[key].name,c:ORBS[key].color,jack:true};}
+  if(j<.7)return stoneRes(4);
+  return itemRes(Math.random()<.35?'unique':'mythic');
+}
+function slotApply(res){
+  if(res.kind==='fstone')P.fs[res.tier]=(P.fs[res.tier]|0)+1;
+  else if(res.kind==='orb')P.cur[res.key]=(P.cur[res.key]|0)+1;
+  else if(res.kind==='gem')P.gems.push(res.gem);
+  else{const i=P.bag.indexOf(null);if(i>=0)P.bag[i]=res.it;else P.cur.spark=(P.cur.spark|0)+1;}
+}
+function doSlot(){
+  if(SLOT.spin)return false;
+  if(slotLeft()<=0){sfx('deny');SLOT.msg={t:'No spins left. Clear 10 more waves for 10 more.',bad:true};renderForgeAll();return false;}
+  const cost=slotCost();
+  if(P.coins<cost){sfx('deny');SLOT.msg={t:'You need '+cost+' coins to spin.',bad:true};renderForgeAll();return false;}
+  P.coins-=cost;P.slotUsed=(P.slotUsed|0)+1;G.slotRolls=(G.slotRolls|0)+1;saveStore();
+  const res=slotRoll();SLOT={spin:true,res:null,msg:null};sfx('wave');renderForgeAll();
+  setTimeout(()=>{slotApply(res);SLOT={spin:false,res,msg:null};sfx(res.jack?'level':'pickup');if(res.jack||res.cu)toast((res.cu?'CLASS UNIQUE! ':'JACKPOT! ')+res.t,res.cu?'#ff4040':'#ffd24a');renderForgeAll();},1100);
+  return true;
+}
+function slotHTML(){
+  const left=slotLeft(),cost=slotCost(),can=!SLOT.spin&&left>0&&P.coins>=cost,res=SLOT.res;
+  const reel=()=>'<div class="reel'+(SLOT.spin?' spin':'')+'"><i>'+(res&&!SLOT.spin?'◆':'◇')+'</i></div>';
+  let out='<div class="slotbox"><div class="slhead"><h3>Fortune Engine</h3><span class="small">'+left+' spin'+(left===1?'':'s')+' left · next spin <b>'+cost+'</b> coins (+'+SLOT_STEP+' each, resets every '+SLOT_PER+')</span></div>';
+  out+='<div class="reels">'+reel()+reel()+reel()+'</div>';
+  out+='<div class="slres'+(res&&res.jack?' jack':'')+'" style="'+(res&&!SLOT.spin?'color:'+(res.cu?'#ff4040':res.rar?'var(--r-'+res.rar+')':hex6(res.c)):'')+'">'+(SLOT.spin?'Spinning…':res?(res.jack?'JACKPOT · ':'')+res.t:'Pull the lever for forge stones, rare materials and gear.')+'</div>';
+  if(SLOT.msg)out+='<div class="fres bad">'+SLOT.msg.t+'</div>';
+  out+='<button class="btn'+(can?'':' off')+'" data-nav data-id="slot" data-slot="1">Spin · '+cost+' coins</button>';
+  out+='<p class="small">Earn 10 spins for every 10 waves you clear. Prizes use the boss drop tables, plus a jackpot chance at the top orbs, Starforged Hearts, Mythic and Unique gear. '+((G.slotRolls|0)>=SLOT_CU_AFTER?'Class uniques can now drop here.':'Class uniques unlock after '+SLOT_CU_AFTER+' lifetime spins ('+(G.slotRolls|0)+' so far).')+'</p></div>';
+  return out;
+}
 let FORGE_SEL=null,FORGE_MSG=null;
 function forgeSelItem(){if(!FORGE_SEL||FORGE_SEL.src!=='eq')return null;return P.equip[FORGE_SEL.slot]||null;}
 const inForgeRoom=()=>G.ui==='forge';
@@ -4607,10 +4664,11 @@ function renderForge(root,room){
     const t=tiles[i],f=it.forge|0;
     return '<button class="efrow'+(same(t)?' fsel':'')+'" data-nav'+(i===0?' data-first':'')+' data-id="'+t.id+'" data-fi="'+i+'" style="color:var(--r-'+(it.cu?'classunique':it.rarity)+')"><i>'+itemIcon(it)+'</i><div class="et"><b>'+(f?'+'+f+' ':'')+it.name+'</b><small>'+SLOT_NAMES[sl]+' · '+RARITY[it.rarity].name+' · ilvl '+it.ilvl+'</small></div>'+(f>=FORGE_MAX?'<span class="lkx">'+LOCK+' Maxed</span>':'')+'</button>';}).join('');
   root.innerHTML='<div class="shophead"><h3>'+(room?'Forging Room':'Forge')+'</h3><span class="emb">Coins <b>'+P.coins+'</b></span><span class="small">Forge stones drop from enemies. Reach wave '+FORGE_FLOOR+' to open the Forging Room between waves.</span></div>'+
-    '<div class="forgewrap"><div><h3>Equipped</h3>'+eqRows+'<p class="small">Only equipped gear can be forged. Equip an item from your bag first.</p></div><div>'+right+'</div></div>';
+    (room&&slotCleared()>0?slotHTML():'')+'<div class="forgewrap"><div><h3>Equipped</h3>'+eqRows+'<p class="small">Only equipped gear can be forged. Equip an item from your bag first.</p></div><div>'+right+'</div></div>';
   $$('[data-fi]',root).forEach(b=>b.addEventListener('click',()=>{const t=tiles[+b.dataset.fi];FORGE_SEL=t.k;FORGE_MSG=null;sfx('equip');renderForgeAll();}));
   $$('[data-stone]',root).forEach(b=>b.addEventListener('click',()=>doForge(+b.dataset.stone)));
   $$('[data-buys]',root).forEach(b=>b.addEventListener('click',()=>buyStone(+b.dataset.buys)));
+  $$('[data-slot]',root).forEach(b=>b.addEventListener('click',doSlot));
   const again=fid&&root.querySelector('[data-id="'+fid+'"]');if(again)again.focus({preventScroll:true});
 }
 function enterForgeRoom(){
@@ -5445,7 +5503,7 @@ recalc();
 applySettings();
 openScreen('title');
 requestAnimationFrame(loop);
-if(typeof window.__CH_TEST==='function')window.__CH_TEST({rngMul,ATK_FAST,MELEE_RUN,LEVEL_CAP,itemInfoHTML,CU_CHANCE,CUNIQ,rollClassUnique,cuGain,modText,renderAsc,fuseErr,fuseResult,mergeGems,autoCombineGems,gemLv,GEM_MAX_LVL,BAG_MAX,sellAll,ENM,ENEMIES,buildWave,tryCast,CP,CPV,CP_MAX,compCost,compDesc,updateCompanion,shopList,buyShop,hurtPlayer,damageEnemy,compReset,killEnemy,adminSkip,dropList,overSell,pickSpawn,applyGuns,GUNS,KIT,getGunKey:()=>gunKey,R,groundY,MAPS,MAP_CACHE,setMap,mapForWave,PROPS,loadProps,decorateMap,pillars,torchLights,getMap:()=>curMap,G,P,S,enemies,projs,loot,keys,mouseBtn,PAD,startRun,update,updateCamera,updateHUD,loop,spawnEnemy,tryCast,startRoll,useFlask,rollItem,computeStats,CAP,ADM,CLASSES,MODELS,modelsOff,loadModels,toggleView,updatePlayerModel,buildModelEnemy,FSTONE,skillCalc,makeGem,forgeItem,forgedMod,forgeFail,doForge,buyStone,renderForge,renderForgeAll,enterForgeRoom,leaveForgeRoom,updateForgePortal,portal,rollUnique,UNIQ,RARITY,GEM_RAR,stoneTier,applyOrb,getForgeSel:()=>FORGE_SEL,setForgeSel:v=>{FORGE_SEL=v;},useMana,buyShop,shopList,renderShop,admSubmit,grantOrb,grantGem,grantItem,openAdmin,kdf,renderAdmin,renderGear,renderSkills,renderEvolve,evolveGem,combineGems,evoErr,fuseErr,gemById,dropGem,equipFromBag,unequip,discard,refreshTree,setInvTab,pause,resume,openInv,closeInv,pollPad,navMove,hurtPlayer,killEnemy,gainXp,startWave,endWave,buildWave,makeDrops,dropList,SKILLS,SUPPORTS,TREE,NODE,ASC,ANODE,ORBS,ORB_KEYS,equipFromBag,discard,unequip,canAlloc,canAllocAsc,chooseAsc,openScreen,uiKey,die,markers,applyOrb,makeGem,skillCalc,placeGem,detachGem,socketClick,gemClick,setArmed,useOrbOnItem,addStagger,dealHit,damageEnemy,tzi:()=>tzi,AFFIX,AFFIX_BY,tierRange,nameItem,affixCounts,socketsFor,compat,cycleTab,prodMore,ROLL_T,recalc,staggerEnemy});
+if(typeof window.__CH_TEST==='function')window.__CH_TEST({slotRoll,slotApply,doSlot,slotCost,slotLeft,slotHTML,SLOT,rngMul,ATK_FAST,MELEE_RUN,LEVEL_CAP,itemInfoHTML,CU_CHANCE,CUNIQ,rollClassUnique,cuGain,modText,renderAsc,fuseErr,fuseResult,mergeGems,autoCombineGems,gemLv,GEM_MAX_LVL,BAG_MAX,sellAll,ENM,ENEMIES,buildWave,tryCast,CP,CPV,CP_MAX,compCost,compDesc,updateCompanion,shopList,buyShop,hurtPlayer,damageEnemy,compReset,killEnemy,adminSkip,dropList,overSell,pickSpawn,applyGuns,GUNS,KIT,getGunKey:()=>gunKey,R,groundY,MAPS,MAP_CACHE,setMap,mapForWave,PROPS,loadProps,decorateMap,pillars,torchLights,getMap:()=>curMap,G,P,S,enemies,projs,loot,keys,mouseBtn,PAD,startRun,update,updateCamera,updateHUD,loop,spawnEnemy,tryCast,startRoll,useFlask,rollItem,computeStats,CAP,ADM,CLASSES,MODELS,modelsOff,loadModels,toggleView,updatePlayerModel,buildModelEnemy,FSTONE,skillCalc,makeGem,forgeItem,forgedMod,forgeFail,doForge,buyStone,renderForge,renderForgeAll,enterForgeRoom,leaveForgeRoom,updateForgePortal,portal,rollUnique,UNIQ,RARITY,GEM_RAR,stoneTier,applyOrb,getForgeSel:()=>FORGE_SEL,setForgeSel:v=>{FORGE_SEL=v;},useMana,buyShop,shopList,renderShop,admSubmit,grantOrb,grantGem,grantItem,openAdmin,kdf,renderAdmin,renderGear,renderSkills,renderEvolve,evolveGem,combineGems,evoErr,fuseErr,gemById,dropGem,equipFromBag,unequip,discard,refreshTree,setInvTab,pause,resume,openInv,closeInv,pollPad,navMove,hurtPlayer,killEnemy,gainXp,startWave,endWave,buildWave,makeDrops,dropList,SKILLS,SUPPORTS,TREE,NODE,ASC,ANODE,ORBS,ORB_KEYS,equipFromBag,discard,unequip,canAlloc,canAllocAsc,chooseAsc,openScreen,uiKey,die,markers,applyOrb,makeGem,skillCalc,placeGem,detachGem,socketClick,gemClick,setArmed,useOrbOnItem,addStagger,dealHit,damageEnemy,tzi:()=>tzi,AFFIX,AFFIX_BY,tierRange,nameItem,affixCounts,socketsFor,compat,cycleTab,prodMore,ROLL_T,recalc,staggerEnemy});
 })();
 </script>
 </body></html>
