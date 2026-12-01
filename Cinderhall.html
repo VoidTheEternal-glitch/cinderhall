@@ -246,8 +246,10 @@ h3.cat span{color:var(--ember-hot);margin-left:6px}
 .stonerow .btn.sm{padding:4px 10px}
 .slotbox{margin:8px 0 12px;padding:10px 12px;border:1px solid #6b4a14;border-radius:10px;background:linear-gradient(180deg,#1c1408,#120e16)}
 .slhead{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px}.slhead h3{margin:0;color:#ffd24a}
-.reels{display:flex;gap:8px;justify-content:center;margin:8px 0}.reel{width:54px;height:54px;border:2px solid #8a6420;border-radius:8px;background:#0b0810;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:30px;color:#ffd24a}
+.reels{display:flex;gap:8px;justify-content:center;margin:8px 0}.reel{width:64px;height:64px;border:2px solid #8a6420;border-radius:8px;background:#0b0810;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:30px;color:#ffd24a}
 .reel.spin i{animation:reelspin .12s linear infinite}@keyframes reelspin{0%{transform:translateY(-70%);opacity:.3}50%{opacity:1}100%{transform:translateY(70%);opacity:.3}}
+.rcol{display:flex;flex-direction:column;align-items:center;width:30%;min-width:0}.rcap{font-size:12px;text-align:center;min-height:30px;margin-top:4px;word-break:break-word}
+.reel.jk{border-color:#ffd24a;box-shadow:0 0 12px #ffd24a}
 .slres{text-align:center;min-height:24px;font-size:15px;font-weight:700;margin:4px 0 8px}.slres.jack{text-shadow:0 0 10px currentColor}
 .fres{min-height:20px;font-size:13px;margin:6px 0}.fres.bad{color:#ff6f61}.fres.good{color:#7fe0a0}
 .shop{display:block}
@@ -2345,7 +2347,7 @@ function killEnemy(e){
   cuGain(k==='boss'?50:(k==='slam'||k==='charge')?5:1);
   P.flaskKills++;if(P.flaskKills>=4){P.flaskKills=0;if(P.flask<P.flaskMax)P.flask++;}
   const src=k==='boss'||k==='unique'?'boss':(k==='slam'||k==='charge'||k==='rare')?'elite':'norm';
-  if(e.gold)dropList([{kind:'coin',n:Math.round((30+12*G.wave.n)*rand(.85,1.25))}],x,z);
+  if(e.gold)dropList([{kind:'coin',n:Math.round((120+48*G.wave.n)*rand(.85,1.25))}],x,z);
   if(k==='rare'){dropList(makeDrops('elite',G.wave.n),x,z);toast('The '+e.def.name+' falls and drops extra spoils','#7ae0ff');}
   if(k==='boss'||k==='unique'){spawnLoot({kind:'chest',list:makeDrops('boss',G.wave.n)},x,z);toast(e.def.name+' dropped a treasure chest! Walk over it.','#ffc84a');}else dropList(makeDrops(src,G.wave.n),x,z);
   if(k==='boss')onBossKilled();
@@ -3217,7 +3219,7 @@ function updateLoot(dt){
 
 /* ---------- Waves ---------- */
 function startWave(n){
-  const w=G.wave;w.n=n;w.phase='active';w.queue=buildWave(n);w.size=w.queue.length;w.spawnT=.6;w.spawned=0;w.goldAt=new Set();while(w.goldAt.size<Math.min(3,w.size))w.goldAt.add(irand(0,w.size-1));
+  const w=G.wave;w.n=n;w.phase='active';w.queue=buildWave(n);w.size=w.queue.length;w.spawnT=.6;w.spawned=0;w.goldAt=new Set();while(w.goldAt.size<Math.min(5,w.size))w.goldAt.add(irand(0,w.size-1));
   try{const mi=mapForWave(n);if(mi!==curMap){setMap(mi);{const q=safeSpot(P.pos.x,P.pos.z);P.pos.x=q[0];P.pos.z=q[1];}toast('Entering the '+MAPS[mi].name,'#ffd27a');sfx('creak');}}catch(e){try{modelFail('map: '+(e&&e.message||e));}catch(x){}}
   if(n%5===0)banner('Wave '+n,ENEMIES[n%10===5?'bone':'magma'].name+' stirs');else banner('Wave '+n,w.queue.length+' of the risen approach');
   sfx('wave');
@@ -3820,7 +3822,7 @@ function renderRates(){
   {const gs=SLOTS.filter(x=>x!=='weapon');
   h+='<h3>Gear slots</h3><p class="small">Each non-weapon drop picks one of '+gs.length+' slots equally ('+pc(1/gs.length)+' each): '+gs.map(x=>SLOT_NAMES[x]).join(', ')+'. Gear can roll up to 6 modifiers (Legendary), and slots favour the stats that suit them.</p>';
   h+='<h3>Unique gear</h3>'+tbl(['Slot','Uniques'],gs.map(x=>[SLOT_NAMES[x],UNIQ.filter(u=>u.slot===x).map(u=>u.name).join(', ')||'-']));}
-  h+='<h3>Special monsters and gold</h3><p class="small">From wave 4 a <b style="color:#7ae0ff">Rare</b> monster (Rimefang Stalker, 45% of waves) can join a wave: it sprints, hits in melee and releases a frost burst. Its drops are doubled. From wave 8 a <b style="color:#d06bff">Unique</b> monster (Voidchoir, the Hollow Song, 18% of non-boss waves) can appear: it fires fans and spirals of void orbs and drops a boss chest. Gold only drops from 3 random enemies each wave (marked by a gold glow), and the amount grows with the wave.</p>';
+  h+='<h3>Special monsters and gold</h3><p class="small">From wave 4 a <b style="color:#7ae0ff">Rare</b> monster (Rimefang Stalker, 45% of waves) can join a wave: it sprints, hits in melee and releases a frost burst. Its drops are doubled. From wave 8 a <b style="color:#d06bff">Unique</b> monster (Voidchoir, the Hollow Song, 18% of non-boss waves) can appear: it fires fans and spirals of void orbs and drops a boss chest. Gold only drops from 5 random enemies each wave (marked by a gold glow), and the amount grows with the wave.</p>';
   h+='<h3>Class uniques</h3><p class="small">Each class has 4 of its own uniques (any slot, weapons included) with 10 exclusive modifiers that no other gear can roll. They only drop for your class, and levels grow without limit by killing while equipped. Chance per drop roll: normal enemy '+(CU_CHANCE.norm*100).toFixed(4)+'%, elite '+(CU_CHANCE.elite*100).toFixed(4)+'%, wave bonus '+(CU_CHANCE.wave*100).toFixed(4)+'%, boss '+(CU_CHANCE.boss*100).toFixed(3)+'%.</p>';
   h+=tbl(['Class','Class uniques'],CLASS_KEYS.map(c=>[CLASSES[c].name,CUNIQ.filter(u=>u.cls===c).map(u=>u.name+' ('+SLOT_NAMES[u.slot]+')').join(', ')]));
   h+='<h3>Forge stone tier</h3><p class="small">When a forge stone drops. Boss stones are pushed up one or two tiers.</p>';
@@ -4565,30 +4567,37 @@ function renderShop(){
 const FS_PRICE=[60,150,380,900,2200];
 
 /* ---------- Slot machine (Forging Room, every 10 cleared waves) ---------- */
-const SLOT_BASE=5000,SLOT_STEP=1000,SLOT_PER=10,SLOT_CU_AFTER=1000,SLOT_CU_P=.004;
-let SLOT={spin:false,res:null,msg:null};
+const SLOT_BASE=5000,SLOT_STEP=1000,SLOT_PER=10,SLOT_CU_AFTER=1000,SLOT_CU_P=.0015,SLOT_JACKPOT=1000000,SLOT_JACKPOT_P=.002;
+let SLOT={spin:false,ress:null,msg:null};
 const slotCleared=()=>Math.floor(Math.max(0,G.wave.n)/10);
 const slotLeft=()=>Math.max(0,slotCleared()*SLOT_PER-(P.slotUsed|0));
 const slotCost=()=>SLOT_BASE+SLOT_STEP*((P.slotUsed|0)%SLOT_PER);
-function slotRoll(){
+function slotRoll(st){
   const n=Math.max(1,G.wave.n),ilvl=n+3;
-  const bagFree=P.bag.indexOf(null)>=0,gemFree=P.gems.length<GEM_POUCH;
+  st=st||{bag:P.bag.filter(x=>!x).length,gem:GEM_POUCH-P.gems.length};
   const orbRes=()=>{const key=wpick(orbWeights(n,'boss'));return {kind:'orb',key,t:ORBS[key].name,c:ORBS[key].color,jack:ORB_TIER[key]===3};};
   const stoneRes=t=>({kind:'fstone',tier:t,t:FSTONE[t].name,c:FSTONE[t].color,jack:t>=4});
-  const itemRes=(r)=>{if(!bagFree)return orbRes();const wp=Math.random()<WEAPON_SHARE,slot=wp?'weapon':pick(SLOTS.filter(x=>x!=='weapon'));const it=rollItem(ilvl,r||wpick(itemTable('boss',n,wp)),slot,BOSS_FLOOR);return {kind:'item',it,t:it.name,c:0xffffff,rar:it.rarity,jack:it.rarity==='mythic'||it.rarity==='unique'};};
-  if((G.slotRolls|0)>=SLOT_CU_AFTER&&Math.random()<SLOT_CU_P&&bagFree){const it=rollClassUnique(ilvl);return {kind:'item',it,t:it.name,c:0xff3030,rar:'classunique',jack:true,cu:true};}
+  const itemRes=(r)=>{if(st.bag<=0)return orbRes();st.bag--;const wp=Math.random()<WEAPON_SHARE,slot=wp?'weapon':pick(SLOTS.filter(x=>x!=='weapon'));const it=rollItem(ilvl,r||wpick(itemTable('boss',n,wp)),slot,BOSS_FLOOR);return {kind:'item',it,t:it.name,c:0xffffff,rar:it.rarity,jack:it.rarity==='mythic'||it.rarity==='unique'};};
+  if((G.slotRolls|0)>=SLOT_CU_AFTER&&Math.random()<SLOT_CU_P&&st.bag>0){st.bag--;const it=rollClassUnique(ilvl);return {kind:'item',it,t:it.name,c:0xff3030,rar:'classunique',jack:true,cu:true};}
   const r=Math.random()*100;
   if(r<28)return stoneRes(wpick([[0,26],[1,26],[2,22],[3,15],[4,11]]));
   if(r<58)return orbRes();
-  if(r<68){if(!gemFree)return orbRes();const gem=randomGem(ilvl);return {kind:'gem',gem,t:gemName(gem),c:0xb48aff,jack:false};}
+  if(r<68){if(st.gem<=0)return orbRes();st.gem--;const gem=randomGem(ilvl);return {kind:'gem',gem,t:gemName(gem),c:0xb48aff,jack:false};}
   if(r<92)return itemRes();
   const j=Math.random();
   if(j<.45){const top=ORB_KEYS.filter(k=>ORB_TIER[k]===3),key=pick(top);return {kind:'orb',key,t:ORBS[key].name,c:ORBS[key].color,jack:true};}
   if(j<.7)return stoneRes(4);
   return itemRes(Math.random()<.35?'unique':'mythic');
 }
+// one spin = three reels, each paying its own prize; $ $ $ is the jackpot
+function slotSpin(){
+  if(Math.random()<SLOT_JACKPOT_P)return [{kind:'coins',n:SLOT_JACKPOT,t:'$$$ JACKPOT: '+SLOT_JACKPOT.toLocaleString()+' coins',c:0xffd24a,jack:true,big:true}];
+  const st={bag:P.bag.filter(x=>!x).length,gem:GEM_POUCH-P.gems.length};
+  return [slotRoll(st),slotRoll(st),slotRoll(st)];
+}
 function slotApply(res){
-  if(res.kind==='fstone')P.fs[res.tier]=(P.fs[res.tier]|0)+1;
+  if(res.kind==='coins')P.coins+=res.n;
+  else if(res.kind==='fstone')P.fs[res.tier]=(P.fs[res.tier]|0)+1;
   else if(res.kind==='orb')P.cur[res.key]=(P.cur[res.key]|0)+1;
   else if(res.kind==='gem')P.gems.push(res.gem);
   else{const i=P.bag.indexOf(null);if(i>=0)P.bag[i]=res.it;else P.cur.spark=(P.cur.spark|0)+1;}
@@ -4599,19 +4608,25 @@ function doSlot(){
   const cost=slotCost();
   if(P.coins<cost){sfx('deny');SLOT.msg={t:'You need '+cost+' coins to spin.',bad:true};renderForgeAll();return false;}
   P.coins-=cost;P.slotUsed=(P.slotUsed|0)+1;G.slotRolls=(G.slotRolls|0)+1;saveStore();
-  const res=slotRoll();SLOT={spin:true,res:null,msg:null};sfx('wave');renderForgeAll();
-  setTimeout(()=>{slotApply(res);SLOT={spin:false,res,msg:null};sfx(res.jack?'level':'pickup');if(res.jack||res.cu)toast((res.cu?'CLASS UNIQUE! ':'JACKPOT! ')+res.t,res.cu?'#ff4040':'#ffd24a');renderForgeAll();},1100);
+  const ress=slotSpin();SLOT={spin:true,ress:null,msg:null};sfx('wave');renderForgeAll();
+  setTimeout(()=>{ress.forEach(slotApply);SLOT={spin:false,ress,msg:null};
+    const top=ress.find(r=>r.cu)||ress.find(r=>r.big)||ress.find(r=>r.jack);
+    sfx(top?'level':'pickup');if(top)toast((top.cu?'CLASS UNIQUE! ':'JACKPOT! ')+top.t,top.cu?'#ff4040':'#ffd24a');renderForgeAll();},1100);
   return true;
 }
 function slotHTML(){
-  const left=slotLeft(),cost=slotCost(),can=!SLOT.spin&&left>0&&P.coins>=cost,res=SLOT.res;
-  const reel=()=>'<div class="reel'+(SLOT.spin?' spin':'')+'"><i>'+(res&&!SLOT.spin?'◆':'◇')+'</i></div>';
+  const left=slotLeft(),cost=slotCost(),can=!SLOT.spin&&left>0&&P.coins>=cost,ress=SLOT.spin?null:SLOT.ress,big=ress&&ress[0]&&ress[0].big;
+  const col=r=>r.cu?'#ff4040':r.rar?'var(--r-'+r.rar+')':hex6(r.c);
+  const reel=k=>{const r=ress&&(big?ress[0]:ress[k]);
+    return '<div class="rcol"><div class="reel'+(SLOT.spin?' spin':'')+(r&&r.jack?' jk':'')+'"><i>$</i></div><div class="rcap" style="color:'+(r?col(r):'var(--ink-dim)')+'">'+(SLOT.spin?'…':r?(big?'JACKPOT':r.t):'')+'</div></div>';};
   let out='<div class="slotbox"><div class="slhead"><h3>Fortune Engine</h3><span class="small">'+left+' spin'+(left===1?'':'s')+' left · next spin <b>'+cost+'</b> coins (+'+SLOT_STEP+' each, resets every '+SLOT_PER+')</span></div>';
-  out+='<div class="reels">'+reel()+reel()+reel()+'</div>';
-  out+='<div class="slres'+(res&&res.jack?' jack':'')+'" style="'+(res&&!SLOT.spin?'color:'+(res.cu?'#ff4040':res.rar?'var(--r-'+res.rar+')':hex6(res.c)):'')+'">'+(SLOT.spin?'Spinning…':res?(res.jack?'JACKPOT · ':'')+res.t:'Pull the lever for forge stones, rare materials and gear.')+'</div>';
+  out+='<div class="reels">'+reel(0)+reel(1)+reel(2)+'</div>';
+  if(big)out+='<div class="slres jack" style="color:#ffd24a">$$$ You won '+SLOT_JACKPOT.toLocaleString()+' coins! $$$</div>';
+  else if(!ress&&!SLOT.spin)out+='<div class="slres">Each spin pays three prizes, one per reel.</div>';
+  else if(SLOT.spin)out+='<div class="slres">Spinning…</div>';
   if(SLOT.msg)out+='<div class="fres bad">'+SLOT.msg.t+'</div>';
   out+='<button class="btn'+(can?'':' off')+'" data-nav data-id="slot" data-slot="1">Spin · '+cost+' coins</button>';
-  out+='<p class="small">Earn 10 spins for every 10 waves you clear. Prizes use the boss drop tables, plus a jackpot chance at the top orbs, Starforged Hearts, Mythic and Unique gear. '+((G.slotRolls|0)>=SLOT_CU_AFTER?'Class uniques can now drop here.':'Class uniques unlock after '+SLOT_CU_AFTER+' lifetime spins ('+(G.slotRolls|0)+' so far).')+'</p></div>';
+  out+='<p class="small">Earn 10 spins for every 10 waves you clear. Every reel pays a prize from the boss drop tables, with a jackpot chance at the top orbs, Starforged Hearts, Mythic and Unique gear. A rare <b style="color:#ffd24a">$ $ $</b> pays '+SLOT_JACKPOT.toLocaleString()+' coins ('+(SLOT_JACKPOT_P*100).toFixed(2)+'% per spin). '+((G.slotRolls|0)>=SLOT_CU_AFTER?'Class uniques can now drop here.':'Class uniques unlock after '+SLOT_CU_AFTER+' lifetime spins ('+(G.slotRolls|0)+' so far).')+'</p></div>';
   return out;
 }
 let FORGE_SEL=null,FORGE_MSG=null;
@@ -5503,7 +5518,7 @@ recalc();
 applySettings();
 openScreen('title');
 requestAnimationFrame(loop);
-if(typeof window.__CH_TEST==='function')window.__CH_TEST({slotRoll,slotApply,doSlot,slotCost,slotLeft,slotHTML,SLOT,rngMul,ATK_FAST,MELEE_RUN,LEVEL_CAP,itemInfoHTML,CU_CHANCE,CUNIQ,rollClassUnique,cuGain,modText,renderAsc,fuseErr,fuseResult,mergeGems,autoCombineGems,gemLv,GEM_MAX_LVL,BAG_MAX,sellAll,ENM,ENEMIES,buildWave,tryCast,CP,CPV,CP_MAX,compCost,compDesc,updateCompanion,shopList,buyShop,hurtPlayer,damageEnemy,compReset,killEnemy,adminSkip,dropList,overSell,pickSpawn,applyGuns,GUNS,KIT,getGunKey:()=>gunKey,R,groundY,MAPS,MAP_CACHE,setMap,mapForWave,PROPS,loadProps,decorateMap,pillars,torchLights,getMap:()=>curMap,G,P,S,enemies,projs,loot,keys,mouseBtn,PAD,startRun,update,updateCamera,updateHUD,loop,spawnEnemy,tryCast,startRoll,useFlask,rollItem,computeStats,CAP,ADM,CLASSES,MODELS,modelsOff,loadModels,toggleView,updatePlayerModel,buildModelEnemy,FSTONE,skillCalc,makeGem,forgeItem,forgedMod,forgeFail,doForge,buyStone,renderForge,renderForgeAll,enterForgeRoom,leaveForgeRoom,updateForgePortal,portal,rollUnique,UNIQ,RARITY,GEM_RAR,stoneTier,applyOrb,getForgeSel:()=>FORGE_SEL,setForgeSel:v=>{FORGE_SEL=v;},useMana,buyShop,shopList,renderShop,admSubmit,grantOrb,grantGem,grantItem,openAdmin,kdf,renderAdmin,renderGear,renderSkills,renderEvolve,evolveGem,combineGems,evoErr,fuseErr,gemById,dropGem,equipFromBag,unequip,discard,refreshTree,setInvTab,pause,resume,openInv,closeInv,pollPad,navMove,hurtPlayer,killEnemy,gainXp,startWave,endWave,buildWave,makeDrops,dropList,SKILLS,SUPPORTS,TREE,NODE,ASC,ANODE,ORBS,ORB_KEYS,equipFromBag,discard,unequip,canAlloc,canAllocAsc,chooseAsc,openScreen,uiKey,die,markers,applyOrb,makeGem,skillCalc,placeGem,detachGem,socketClick,gemClick,setArmed,useOrbOnItem,addStagger,dealHit,damageEnemy,tzi:()=>tzi,AFFIX,AFFIX_BY,tierRange,nameItem,affixCounts,socketsFor,compat,cycleTab,prodMore,ROLL_T,recalc,staggerEnemy});
+if(typeof window.__CH_TEST==='function')window.__CH_TEST({slotSpin,slotRoll,slotApply,doSlot,slotCost,slotLeft,slotHTML,SLOT,rngMul,ATK_FAST,MELEE_RUN,LEVEL_CAP,itemInfoHTML,CU_CHANCE,CUNIQ,rollClassUnique,cuGain,modText,renderAsc,fuseErr,fuseResult,mergeGems,autoCombineGems,gemLv,GEM_MAX_LVL,BAG_MAX,sellAll,ENM,ENEMIES,buildWave,tryCast,CP,CPV,CP_MAX,compCost,compDesc,updateCompanion,shopList,buyShop,hurtPlayer,damageEnemy,compReset,killEnemy,adminSkip,dropList,overSell,pickSpawn,applyGuns,GUNS,KIT,getGunKey:()=>gunKey,R,groundY,MAPS,MAP_CACHE,setMap,mapForWave,PROPS,loadProps,decorateMap,pillars,torchLights,getMap:()=>curMap,G,P,S,enemies,projs,loot,keys,mouseBtn,PAD,startRun,update,updateCamera,updateHUD,loop,spawnEnemy,tryCast,startRoll,useFlask,rollItem,computeStats,CAP,ADM,CLASSES,MODELS,modelsOff,loadModels,toggleView,updatePlayerModel,buildModelEnemy,FSTONE,skillCalc,makeGem,forgeItem,forgedMod,forgeFail,doForge,buyStone,renderForge,renderForgeAll,enterForgeRoom,leaveForgeRoom,updateForgePortal,portal,rollUnique,UNIQ,RARITY,GEM_RAR,stoneTier,applyOrb,getForgeSel:()=>FORGE_SEL,setForgeSel:v=>{FORGE_SEL=v;},useMana,buyShop,shopList,renderShop,admSubmit,grantOrb,grantGem,grantItem,openAdmin,kdf,renderAdmin,renderGear,renderSkills,renderEvolve,evolveGem,combineGems,evoErr,fuseErr,gemById,dropGem,equipFromBag,unequip,discard,refreshTree,setInvTab,pause,resume,openInv,closeInv,pollPad,navMove,hurtPlayer,killEnemy,gainXp,startWave,endWave,buildWave,makeDrops,dropList,SKILLS,SUPPORTS,TREE,NODE,ASC,ANODE,ORBS,ORB_KEYS,equipFromBag,discard,unequip,canAlloc,canAllocAsc,chooseAsc,openScreen,uiKey,die,markers,applyOrb,makeGem,skillCalc,placeGem,detachGem,socketClick,gemClick,setArmed,useOrbOnItem,addStagger,dealHit,damageEnemy,tzi:()=>tzi,AFFIX,AFFIX_BY,tierRange,nameItem,affixCounts,socketsFor,compat,cycleTab,prodMore,ROLL_T,recalc,staggerEnemy});
 })();
 </script>
 </body></html>
