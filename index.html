@@ -940,7 +940,11 @@ const SUPPORTS={
   keen:{name:'Keen Edge',req:['dmg'],critInc:50,cost:1.2},
   fork:{name:'Forked Reach',req:['chain'],jumps:2,more:-10,cost:1.2},
   overload:{name:'Overcharge',req:['dmg'],more:55,speed:.75,cost:1.7},
-  thrift:{name:'Thrift',req:['dmg','guard'],cost:.65,more:-8}
+  thrift:{name:'Thrift',req:['dmg','guard'],cost:.65,more:-8},
+  phoenix:{name:'Phoenix Ward',req:['guard'],phoenix:25,cost:1.4},
+  mirror:{name:'Mirrored Ward',req:['guard'],reflect:60,cost:1.3},
+  bastion:{name:'Bastion Ward',req:['guard'],wardMore:50,speed:.9,cost:1.3},
+  mending:{name:'Mending Ward',req:['guard'],mend:4,wardMore:-15,cost:1.25}
 };
 const SUPPORT_KEYS=Object.keys(SUPPORTS);
 const CLASSES={
@@ -969,6 +973,10 @@ function supportLines(d){
   if(d.ignite)o.push('Hits ignite, burning for 50% of the hit over 3 seconds');
   if(d.chill)o.push('Hits chill. Chilled enemies take 15% more damage');
   if(d.leech)o.push(`Leech ${d.leech}% of damage dealt as Life`);
+  if(d.phoenix)o.push(`When the ward breaks or ends, you heal ${d.phoenix}% of maximum Life and a fire burst scorches nearby enemies`);
+  if(d.reflect)o.push(`Damage absorbed by the ward is reflected as ${d.reflect}% of its value to nearby enemies`);
+  if(d.wardMore)o.push(`${Math.abs(d.wardMore)}% ${d.wardMore<0?'less':'more'} Ward strength`);
+  if(d.mend)o.push(`Recover ${d.mend}% of maximum Life per second while the ward holds`);
   if(d.cost)o.push(d.cost>1?`${Math.round((d.cost-1)*100)}% increased Mana cost`:`${Math.round((1-d.cost)*100)}% reduced Mana cost`);
   return o;
 }
@@ -1031,6 +1039,7 @@ function skillCalc(gem,sups,s,level){
     if(d.proj)c.proj+=d.proj;if(d.pierce)c.pierce+=d.pierce;if(d.area)c.area+=d.area;
     if(d.stunInc)c.stunInc+=d.stunInc;if(d.critInc)c.critInc+=d.critInc;
     if(d.jumps&&c.jumps>0)c.jumps+=d.jumps;if(d.echo)c.echo=1;if(d.ignite)c.ignite=true;if(d.chill){c.chill=true;c.rimeVuln=true;}if(d.leech)c.leech+=d.leech;
+    if(d.phoenix)c.phoenix=(c.phoenix||0)+d.phoenix;if(d.reflect)c.reflect=(c.reflect||0)+d.reflect;if(d.wardMore)c.wardMore=(c.wardMore||0)+d.wardMore;if(d.mend)c.mend=(c.mend||0)+d.mend;
   }
   if(c.id==='missile')c.proj=Math.min(c.proj,30);
   const lv=1+.05*(level-1);
@@ -1044,7 +1053,7 @@ function skillCalc(gem,sups,s,level){
   c.radius=sk.radius?sk.radius*(1+c.area/100):0;
   c.stunMult=sk.stun||0;
   c.stunPer=c.hit*c.stunMult*(1+(s.stunBuild+c.stunInc)/100);
-  c.wardAmt=sk.id==='ward'?(45+3*(level-1))*(1+s.wardStrength/100)*(1+.1*(gl-1))*(gem.evo?1.5:1)*(1+qsum):0;
+  c.wardAmt=sk.id==='ward'?(45+3*(level-1))*(1+s.wardStrength/100)*(1+.1*(gl-1))*(gem.evo?1.5:1)*(1+qsum)*(1+(c.wardMore||0)/100):0;
   return c;
 }
 
@@ -1273,6 +1282,7 @@ function computeStats(eq,alloc,level,ascAlloc){
   if(s.exArmourMore)s.armour*=1+s.exArmourMore/100;
   if(s.exHaste)s.castSpeed=(100+s.castSpeed)*(1+s.exHaste/100)-100;
   if(s.exSwift)s.moveSpeed=(100+s.moveSpeed)*(1+s.exSwift/100)-100;
+  s.moveSpeed=Math.min(600,s.moveSpeed);
   if(s.exArea)s.area=(100+s.area)*(1+s.exArea/100)-100;
   if(s.exStun)s.stunBuild=(100+s.stunBuild)*(1+s.exStun/100)-100;
   s.maxLife=Math.max(20,Math.round(s.life*(1+s.lifeInc/100)*prodMore(s.lifeMore)));
@@ -2378,7 +2388,9 @@ function hurtPlayer(raw,type,src,kb){
   let d=raw*(type==='phys'?1-s.armourRed:1-s.resistCapped/100);
   if(CP.drT>0)d*=1-CP.dr;
   if(P.bub>0&&d>0){const a=Math.min(P.bub,d);P.bub-=a;d-=a;if(P.bub<=0)P.bubT=0;burst(P.pos.x,1.1,P.pos.z,0x6fd6ff,6,2.5,.3);}
-  if(P.ward>0){if(s.flags.wardDR)d*=.75;const a=Math.min(P.ward,d);P.ward-=a;d-=a;}
+  if(P.ward>0){if(s.flags.wardDR)d*=.75;const a=Math.min(P.ward,d);P.ward-=a;d-=a;
+    const fx=P.wardFx;if(fx&&fx.reflect&&a>0)wardBurst(a*fx.reflect/100,8,0xe8b04a);
+    if(P.ward<=.01){P.ward=0;P.wardT=0;wardEnd();}}
   d=Math.max(0,d);
   if(d<=0)return true;
   P.life-=d;compOnHurt();P.hurtFlash=Math.min(.9,.35+d/s.maxLife*2);P.shake=Math.min(1,P.shake+.35);P.hitK=1;
@@ -2598,8 +2610,20 @@ function meteorImpact(c,m,x,z){
   const dp=Math.hypot(P.pos.x-x,P.pos.z-z);P.shake=Math.min(1,P.shake+clamp(.8-dp*.03,.15,.8));sfx('slam');
   if(hits)G.hitstop=Math.max(G.hitstop,.08);
 }
+function wardBurst(amt,rad,color){
+  let hits=0;
+  for(const e of enemies.slice()){if(e.hp<=0||e.dying)continue;if(Math.hypot(e.m.position.x-P.pos.x,e.m.position.z-P.pos.z)-e.def.r<=rad){damageEnemy(e,amt,false,color,{stun:amt*.4});hits++;}}
+  burst(P.pos.x,1,P.pos.z,color,hits?30:16,4,.6);return hits;
+}
+// called when a ward ends or breaks; Phoenix Ward turns it into a heal and a fire burst
+function wardEnd(){
+  const fx=P.wardFx;P.wardFx=null;if(!fx||!fx.phoenix||P.dead)return;
+  P.life=Math.min(P.stats.maxLife,P.life+P.stats.maxLife*fx.phoenix/100);
+  wardBurst(Math.max(20,P.wardMax*1.4),7,0xff7a2e);sfx('slam');toast('Phoenix Ward erupts','#ff9a4a');
+}
 function castWard(c){
-  P.wardMax=c.wardAmt;P.ward=P.wardMax;P.wardT=8;
+  if(P.ward>0&&P.wardFx&&P.wardFx.phoenix)wardEnd();
+  P.wardMax=c.wardAmt;P.ward=P.wardMax;P.wardT=8;P.wardFx={phoenix:c.phoenix||0,reflect:c.reflect||0,mend:c.mend||0,dur:8};
   burst(P.pos.x,1,P.pos.z,0xe8b04a,36,3.5,.7);return true;
 }
 const SKILL_FN={bolt:castProj,lance:castProj,nova:castNova,arc:castArc,maul:castMaul,meteor:castMeteor,ward:castWard,javelin:castProj,lash:castArc,quake:castMaul,comet:castMeteor,vortex:castVortex,missile:castMissile};
@@ -3272,7 +3296,7 @@ function updatePlayer(dt){
   if(P.swing>0)P.swing=Math.max(0,P.swing-dt*3.2);
   P.hitK=Math.max(0,P.hitK-dt*5);
   if(P.rollCharges<P.rollMax){P.rollRech-=dt;if(P.rollRech<=0){P.rollCharges++;P.rollRech=rollRechTime();}}
-  if(P.wardT>0){P.wardT-=dt;if(P.wardT<=0)P.ward=0;}
+  if(P.wardT>0){P.wardT-=dt;if(P.ward>0&&P.wardFx&&P.wardFx.mend&&!P.dead)P.life=Math.min(P.stats.maxLife,P.life+P.stats.maxLife*P.wardFx.mend/100*dt);if(P.wardT<=0){const had=P.ward>0;P.ward=0;if(had)wardEnd();}}
   const mv=getMove(),ix=mv[0],iy=mv[1];
   _f.set(-Math.sin(P.yaw),0,-Math.cos(P.yaw));_r.set(Math.cos(P.yaw),0,-Math.sin(P.yaw));
   const sprint=keys.ShiftLeft||keys.ShiftRight||PAD.sprint;
@@ -3874,7 +3898,7 @@ function startRun(){
   P.bag[0]=rollItem(1,'magic','helm');P.bag[1]=rollItem(1,'magic','ring');P.bag[2]=rollItem(1,'common','chest');P.bag[3]=rollItem(1,'common','boots');
   recalc();P.life=P.stats.maxLife;P.mana=P.stats.maxMana;
   P.pos.set(0,0,0);{const q=safeSpot(0,0);P.pos.x=q[0];P.pos.z=q[1];}P.yaw=0;P.pitch=0;P.cd=[0,0,0,0,0];P.cdMax=[1,1,1,1,1];
-  P.flask=3;P.flaskMax=3;P.flaskKills=0;P.flaskT=0;P.mpot=2;P.mpotT=0;P.rollCharges=P.rollMax;P.rollRech=0;P.rollT=0;P.rollSide=0;P.iframes=0;P.ward=0;P.wardMax=1;P.wardT=0;
+  P.flask=3;P.flaskMax=3;P.flaskKills=0;P.flaskT=0;P.mpot=2;P.mpotT=0;P.rollCharges=P.rollMax;P.rollRech=0;P.rollT=0;P.rollSide=0;P.iframes=0;P.ward=0;P.wardMax=1;P.wardT=0;P.wardFx=null;
   P.slowT=0;P.stumble=0;P.kb.set(0,0,0);P.swing=0;P.hitK=0;P.shake=0;P.hurtFlash=0;P.dead=false;P.bobAmt=0;P.fovKick=0;
   G.kills=0;G.tgt=null;G.tgtT=0;G.deadT=0;G.asc=null;G.ascPts=0;G.ascReady=false;G.hitstop=0;G.bossKills=0;
   G.wave={n:0,phase:'intermission',timer:3.5,queue:[],spawnT:0};
@@ -4573,7 +4597,7 @@ function renderShop(){
 const FS_PRICE=[60,150,380,900,2200];
 
 /* ---------- Slot machine (Forging Room, every 10 cleared waves) ---------- */
-const SLOT_BASE=5000,SLOT_STEP=1000,SLOT_PER=10,SLOT_CU_AFTER=1000,SLOT_CU_P=.0015,SLOT_JACKPOT=1000000,SLOT_JACKPOT_P=.002;
+const SLOT_BASE=5000,SLOT_STEP=1000,SLOT_PER=10,SLOT_CU_AFTER=500,SLOT_CU_STEP=.0001,SLOT_JACKPOT=1000000,SLOT_JACKPOT_P=.002;
 let SLOT={spin:false,ress:null,msg:null};
 const slotCleared=()=>Math.floor(Math.max(0,G.wave.n)/10);
 const slotLeft=()=>Math.max(0,slotCleared()*SLOT_PER-(P.slotUsed|0));
@@ -4584,7 +4608,6 @@ function slotRoll(st){
   const orbRes=()=>{const key=wpick(orbWeights(n,'boss'));return {kind:'orb',key,t:ORBS[key].name,c:ORBS[key].color,jack:ORB_TIER[key]===3};};
   const stoneRes=t=>({kind:'fstone',tier:t,t:FSTONE[t].name,c:FSTONE[t].color,jack:t>=4});
   const itemRes=(r)=>{if(st.bag<=0)return orbRes();st.bag--;const wp=Math.random()<WEAPON_SHARE,slot=wp?'weapon':pick(SLOTS.filter(x=>x!=='weapon'));const it=rollItem(ilvl,r||wpick(itemTable('boss',n,wp)),slot,BOSS_FLOOR);return {kind:'item',it,t:it.name,c:0xffffff,rar:it.rarity,jack:it.rarity==='mythic'||it.rarity==='unique'};};
-  if((G.slotRolls|0)>=SLOT_CU_AFTER&&Math.random()<SLOT_CU_P&&st.bag>0){st.bag--;const it=rollClassUnique(ilvl);return {kind:'item',it,t:it.name,c:0xff3030,rar:'classunique',jack:true,cu:true};}
   const r=Math.random()*100;
   if(r<28)return stoneRes(wpick([[0,26],[1,26],[2,22],[3,15],[4,11]]));
   if(r<58)return orbRes();
@@ -4599,7 +4622,10 @@ function slotRoll(st){
 function slotSpin(){
   if(Math.random()<SLOT_JACKPOT_P)return [{kind:'coins',n:SLOT_JACKPOT,t:'$$$ JACKPOT: '+SLOT_JACKPOT.toLocaleString()+' coins',c:0xffd24a,jack:true,big:true}];
   const st={bag:P.bag.filter(x=>!x).length,gem:GEM_POUCH-P.gems.length};
-  return [slotRoll(st),slotRoll(st),slotRoll(st)];
+  const rs=[slotRoll(st),slotRoll(st),slotRoll(st)];
+  const cuP=Math.min(1,Math.max(0,(G.slotRolls|0)-SLOT_CU_AFTER)*SLOT_CU_STEP);
+  const ci=irand(0,2);if(cuP>0&&Math.random()<cuP&&(rs[ci].kind==='item'||st.bag>0)){const it=rollClassUnique(Math.max(1,G.wave.n)+3);rs[ci]={kind:'item',it,t:it.name,c:0xff3030,rar:'classunique',jack:true,cu:true};}
+  return rs;
 }
 function slotApply(res){
   if(res.kind==='coins')P.coins+=res.n;
@@ -4632,7 +4658,7 @@ function slotHTML(){
   else if(SLOT.spin)out+='<div class="slres">Spinning…</div>';
   if(SLOT.msg)out+='<div class="fres bad">'+SLOT.msg.t+'</div>';
   out+='<button class="btn'+(can?'':' off')+'" data-nav data-id="slot" data-slot="1">Spin · '+cost+' coins</button>';
-  out+='<p class="small">Earn 10 spins for every 10 waves you clear. Every reel pays a prize from the boss drop tables, with a jackpot chance at the top orbs, Starforged Hearts, Mythic and Unique gear. A rare <b style="color:#ffd24a">$ $ $</b> pays '+SLOT_JACKPOT.toLocaleString()+' coins ('+(SLOT_JACKPOT_P*100).toFixed(2)+'% per spin). '+((G.slotRolls|0)>=SLOT_CU_AFTER?'Class uniques can now drop here.':'Class uniques unlock after '+SLOT_CU_AFTER+' lifetime spins ('+(G.slotRolls|0)+' so far).')+'</p></div>';
+  out+='<p class="small">Earn 10 spins for every 10 waves you clear. Every reel pays a prize from the boss drop tables, with a jackpot chance at the top orbs, Starforged Hearts, Mythic and Unique gear. A rare <b style="color:#ffd24a">$ $ $</b> pays '+SLOT_JACKPOT.toLocaleString()+' coins ('+(SLOT_JACKPOT_P*100).toFixed(2)+'% per spin). '+((G.slotRolls|0)>SLOT_CU_AFTER?'Class unique chance per spin: <b>'+(Math.min(1,((G.slotRolls|0)-SLOT_CU_AFTER)*SLOT_CU_STEP)*100).toFixed(2)+'%</b>, growing 0.01% with every spin.':'Class uniques unlock after '+SLOT_CU_AFTER+' lifetime spins ('+(G.slotRolls|0)+' so far), then the chance grows 0.01% per spin.')+'</p></div>';
   return out;
 }
 let FORGE_SEL=null,FORGE_MSG=null;
@@ -5524,7 +5550,7 @@ recalc();
 applySettings();
 openScreen('title');
 requestAnimationFrame(loop);
-if(typeof window.__CH_TEST==='function')window.__CH_TEST({slotSpin,slotRoll,slotApply,doSlot,slotCost,slotLeft,slotHTML,SLOT,rngMul,ATK_FAST,MELEE_RUN,LEVEL_CAP,itemInfoHTML,CU_CHANCE,CUNIQ,rollClassUnique,cuGain,modText,renderAsc,fuseErr,fuseResult,mergeGems,autoCombineGems,gemLv,GEM_MAX_LVL,BAG_MAX,sellAll,ENM,ENEMIES,buildWave,tryCast,CP,CPV,CP_MAX,compCost,compDesc,updateCompanion,shopList,buyShop,hurtPlayer,damageEnemy,compReset,killEnemy,adminSkip,dropList,overSell,pickSpawn,applyGuns,GUNS,KIT,getGunKey:()=>gunKey,R,groundY,MAPS,MAP_CACHE,setMap,mapForWave,PROPS,loadProps,decorateMap,pillars,torchLights,getMap:()=>curMap,G,P,S,enemies,projs,loot,keys,mouseBtn,PAD,startRun,update,updateCamera,updateHUD,loop,spawnEnemy,tryCast,startRoll,useFlask,rollItem,computeStats,CAP,ADM,CLASSES,MODELS,modelsOff,loadModels,toggleView,updatePlayerModel,buildModelEnemy,FSTONE,skillCalc,makeGem,forgeItem,forgedMod,forgeFail,doForge,buyStone,renderForge,renderForgeAll,enterForgeRoom,leaveForgeRoom,updateForgePortal,portal,rollUnique,UNIQ,RARITY,GEM_RAR,stoneTier,applyOrb,getForgeSel:()=>FORGE_SEL,setForgeSel:v=>{FORGE_SEL=v;},useMana,buyShop,shopList,renderShop,admSubmit,grantOrb,grantGem,grantItem,openAdmin,kdf,renderAdmin,renderGear,renderSkills,renderEvolve,evolveGem,combineGems,evoErr,fuseErr,gemById,dropGem,equipFromBag,unequip,discard,refreshTree,setInvTab,pause,resume,openInv,closeInv,pollPad,navMove,hurtPlayer,killEnemy,gainXp,startWave,endWave,buildWave,makeDrops,dropList,SKILLS,SUPPORTS,TREE,NODE,ASC,ANODE,ORBS,ORB_KEYS,equipFromBag,discard,unequip,canAlloc,canAllocAsc,chooseAsc,openScreen,uiKey,die,markers,applyOrb,makeGem,skillCalc,placeGem,detachGem,socketClick,gemClick,setArmed,useOrbOnItem,addStagger,dealHit,damageEnemy,tzi:()=>tzi,AFFIX,AFFIX_BY,tierRange,nameItem,affixCounts,socketsFor,compat,cycleTab,prodMore,ROLL_T,recalc,staggerEnemy});
+if(typeof window.__CH_TEST==='function')window.__CH_TEST({castWard,wardEnd,wardBurst,slotSpin,slotRoll,slotApply,doSlot,slotCost,slotLeft,slotHTML,SLOT,rngMul,ATK_FAST,MELEE_RUN,LEVEL_CAP,itemInfoHTML,CU_CHANCE,CUNIQ,rollClassUnique,cuGain,modText,renderAsc,fuseErr,fuseResult,mergeGems,autoCombineGems,gemLv,GEM_MAX_LVL,BAG_MAX,sellAll,ENM,ENEMIES,buildWave,tryCast,CP,CPV,CP_MAX,compCost,compDesc,updateCompanion,shopList,buyShop,hurtPlayer,damageEnemy,compReset,killEnemy,adminSkip,dropList,overSell,pickSpawn,applyGuns,GUNS,KIT,getGunKey:()=>gunKey,R,groundY,MAPS,MAP_CACHE,setMap,mapForWave,PROPS,loadProps,decorateMap,pillars,torchLights,getMap:()=>curMap,G,P,S,enemies,projs,loot,keys,mouseBtn,PAD,startRun,update,updateCamera,updateHUD,loop,spawnEnemy,tryCast,startRoll,useFlask,rollItem,computeStats,CAP,ADM,CLASSES,MODELS,modelsOff,loadModels,toggleView,updatePlayerModel,buildModelEnemy,FSTONE,skillCalc,makeGem,forgeItem,forgedMod,forgeFail,doForge,buyStone,renderForge,renderForgeAll,enterForgeRoom,leaveForgeRoom,updateForgePortal,portal,rollUnique,UNIQ,RARITY,GEM_RAR,stoneTier,applyOrb,getForgeSel:()=>FORGE_SEL,setForgeSel:v=>{FORGE_SEL=v;},useMana,buyShop,shopList,renderShop,admSubmit,grantOrb,grantGem,grantItem,openAdmin,kdf,renderAdmin,renderGear,renderSkills,renderEvolve,evolveGem,combineGems,evoErr,fuseErr,gemById,dropGem,equipFromBag,unequip,discard,refreshTree,setInvTab,pause,resume,openInv,closeInv,pollPad,navMove,hurtPlayer,killEnemy,gainXp,startWave,endWave,buildWave,makeDrops,dropList,SKILLS,SUPPORTS,TREE,NODE,ASC,ANODE,ORBS,ORB_KEYS,equipFromBag,discard,unequip,canAlloc,canAllocAsc,chooseAsc,openScreen,uiKey,die,markers,applyOrb,makeGem,skillCalc,placeGem,detachGem,socketClick,gemClick,setArmed,useOrbOnItem,addStagger,dealHit,damageEnemy,tzi:()=>tzi,AFFIX,AFFIX_BY,tierRange,nameItem,affixCounts,socketsFor,compat,cycleTab,prodMore,ROLL_T,recalc,staggerEnemy});
 })();
 </script>
 <script type="module">
